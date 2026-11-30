@@ -3765,7 +3765,11 @@
         if (previous === chosenSide) return;
         const FV = firebase.firestore.FieldValue;
         const tallyUpdate = { [`m${key}_${chosenSide}`]: FV.increment(1) };
-        if (previous === 'this' || previous === 'that' || previous === 'blend') tallyUpdate[`m${key}_${previous}`] = FV.increment(-1);
+        // Only take a vote back if the tally still has it. After a tally reset, an old saved vote
+        // has nothing to subtract, so this counts as a fresh vote (and never pushes a count below zero).
+        if ((previous === 'this' || previous === 'that' || previous === 'blend') && (voteTally[`m${key}_${previous}`] || 0) > 0) {
+          tallyUpdate[`m${key}_${previous}`] = FV.increment(-1);
+        }
         setMyVotes(prev => ({ ...prev, [key]: chosenSide }));
         try {
           const batch = fbDb.batch();
