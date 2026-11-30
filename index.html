@@ -1175,7 +1175,7 @@
         navTitle: "1. Engagement with Reading",
         icon: Lightbulb,
         tagline: "Pixels or Paper? Two Brilliant Ways to Conquer Complex Texts",
-        annasCorner: "A pencil is technology, too! We're not crowning a winner here—we're exploring how both digital audio dual-coding and tactile paper margin notes help our students wrestle with complex texts.",
+        annasCorner: "A pencil is technology, too! We're not crowning a winner here—we're exploring how both digital audio supports and tactile paper margin notes help our students wrestle with complex texts.",
         theme: {
           name: "cranberry",
           accentColor: "from-red-600 to-rose-700",
@@ -1767,7 +1767,7 @@
         navTitle: "3. Games: Online or on the Table?",
         icon: Gamepad2,
         tagline: "Gamified Digital Loops vs. Face-to-Face Tabletop Strategy",
-        annasCorner: "Games hijack dopamine in the best way possible! Use screens for rapid diagnostic reps with instant corrective loops, and tabletop cardboard for emotional regulation, turn-taking, and face-to-face patience.",
+        annasCorner: "Games hijack dopamine in the best way possible! Use screens for rapid diagnostic reps with instant corrective loops, and tabletop games for emotional regulation, turn-taking, and face-to-face patience.",
         theme: {
           name: "cinnamon-spice",
           accentColor: "from-amber-600 to-orange-700",
@@ -2080,7 +2080,7 @@
         navTitle: "4. Reflection on Classroom Tech",
         icon: TreePine,
         tagline: "Engage, Explore, Explain, Elaborate, Evaluate: Choose tools that meet the need",
-        annasCorner: "Technology is a magnifier: it makes great pedagogy greater, but it also makes unfocused pedagogy faster. Let the 5E Instructional Model guide whether you need a digital simulation or a hands-on physical mystery box today!",
+        annasCorner: "Technology is a magnifier: it makes great pedagogy greater, but without a clear instructional purpose, it adds engagement without adding learning. Let the 5E Instructional Model guide whether you need a digital simulation or a hands-on model.",
         theme: {
           name: "sugar-plum",
           accentColor: "from-purple-700 to-fuchsia-800",
@@ -4036,8 +4036,14 @@
       const currentModule = modulesData.find(m => m.id === parseInt(currentView)) || modulesData[0];
       const activeTheme = currentModule.theme;
       
-      const defaultAnnasCorner = "You've explored the tools—now it's time to build your masterpiece! Your final artifact is where intentional integration comes to life.";
-      const activeAnnasCorner = currentModule ? currentModule.annasCorner : defaultAnnasCorner;
+      // Anna's Corner: each page shows its own tip (modules use their own; other pages use these)
+      const ANNAS_CORNER_PAGES = {
+        welcome: "Educational technology is a purposeful instructional choice, not a time filler. Explore options that meet your students' learning needs and your instructional goals.",
+        capstone: "You've explored the tools—now it's time to build your masterpiece! Your final artifact is where intentional integration comes to life."
+      };
+      const activeAnnasCorner = ['1', '2', '3', '4'].includes(String(currentView))
+        ? currentModule.annasCorner
+        : (ANNAS_CORNER_PAGES[currentView] || ANNAS_CORNER_PAGES.welcome);
 
       const voteMod = currentModule?.id || 1;
       const activeVoteData = {
