@@ -130,6 +130,42 @@
       transform: translateX(-50%);
     }
 
+    /* Holiday Garland vote: string lights, ornament buttons, and the results strand */
+    .string-lights { position: relative; display: flex; justify-content: space-between; height: 22px; padding: 0 6px; }
+    .string-lights::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 2px; background: rgba(255,255,255,0.35); border-radius: 2px; }
+    .bulb { position: relative; width: 9px; height: 13px; margin-top: 6px; border-radius: 50% 50% 45% 45%; animation: bulbGlow 1.8s ease-in-out infinite; }
+    .bulb::before { content: ''; position: absolute; top: -3px; left: 2px; width: 5px; height: 4px; background: #1f2937; border-radius: 1px; }
+    .bulb:nth-child(5n+1) { background: #ef4444; color: #ef4444; }
+    .bulb:nth-child(5n+2) { background: #facc15; color: #facc15; animation-delay: .35s; }
+    .bulb:nth-child(5n+3) { background: #4ade80; color: #4ade80; animation-delay: .7s; }
+    .bulb:nth-child(5n+4) { background: #38bdf8; color: #38bdf8; animation-delay: 1.05s; }
+    .bulb:nth-child(5n+5) { background: #f472b6; color: #f472b6; animation-delay: 1.4s; }
+    @keyframes bulbGlow { 0%, 100% { opacity: .55; box-shadow: none; } 50% { opacity: 1; box-shadow: 0 0 9px 3px currentColor; } }
+
+    .ornament-btn { display: flex; flex-direction: column; align-items: center; text-align: center; padding: .25rem .5rem 1rem; border-radius: 1.25rem; border: 2px solid transparent; background: rgba(255,255,255,0.75); transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+    .ornament-btn:hover { background: #fff; border-color: #fcd34d; }
+    .ornament-btn[aria-pressed="true"] { background: #fff; border-color: #b45309; box-shadow: 0 0 0 4px rgba(251,191,36,0.25); }
+    .ornament-hook { width: 2px; height: 16px; background: #a16207; }
+    .bauble { position: relative; width: 70px; height: 70px; margin-top: 9px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 1.65rem; box-shadow: inset -6px -9px 0 rgba(0,0,0,0.16); transform-origin: 50% -14px; transition: transform .3s ease; }
+    .bauble::before { content: ''; position: absolute; top: -9px; left: 50%; transform: translateX(-50%); width: 22px; height: 11px; background: linear-gradient(#fde68a, #b45309); border-radius: 3px; }
+    .bauble::after { content: ''; position: absolute; top: 12px; left: 14px; width: 16px; height: 9px; border-radius: 9999px; background: rgba(255,255,255,0.55); transform: rotate(-30deg); }
+    .ornament-btn:hover .bauble { transform: rotate(-8deg); }
+    .bauble-this { background: radial-gradient(circle at 35% 30%, #f87171, #b91c1c 70%); }
+    .bauble-blend { background: radial-gradient(circle at 35% 30%, #fde68a, #d97706 70%); }
+    .bauble-that { background: radial-gradient(circle at 35% 30%, #34d399, #065f46 70%); }
+    .bauble.is-mine { animation: ornamentSwing 2.4s ease-in-out infinite; box-shadow: inset -6px -9px 0 rgba(0,0,0,0.16), 0 0 18px 4px rgba(251,191,36,0.75); }
+    @keyframes ornamentSwing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+
+    .garland-strand { display: flex; height: 26px; border-radius: 9999px; overflow: hidden; border: 2px solid #14532d; background-color: #e2e8f0; }
+    .strand-seg { height: 100%; background-image: radial-gradient(rgba(255,255,255,0.5) 1.5px, transparent 1.7px); background-size: 12px 12px; transition: width .7s ease; }
+
+    .reduce-motion .bulb, .reduce-motion .bauble.is-mine { animation: none !important; }
+    .reduce-motion .bulb { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      .bulb, .bauble.is-mine { animation: none !important; }
+      .bulb { opacity: 1; }
+    }
+
     /* Visible keyboard focus */
     button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
       outline: 3px solid #f59e0b;
@@ -3738,10 +3774,10 @@
           await batch.commit();
           if (authUidRef.current !== votingUid) return;
           triggerToast(chosenSide === 'this'
-            ? '✨ Vote saved: start with THIS (pixels).'
+            ? '✨ Ornament hung for Team Tinsel!'
             : chosenSide === 'that'
-              ? '🎄 Vote saved: start with THAT (paper).'
-              : '🎁 Vote saved: blend both.');
+              ? '🎄 Ornament hung for Team Evergreen!'
+              : '🎁 Ornament hung for Team Garland!');
         } catch (err) {
           console.error(err);
           if (authUidRef.current !== votingUid) return;
@@ -4810,7 +4846,7 @@
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="rounded-2xl border border-red-200 bg-rose-50 p-4">
                         <div className="flex items-center gap-2 text-red-900 font-bold text-sm mb-1.5"><Gift className="w-4 h-4" /><span>Holiday Showdown</span></div>
-                        <p className="text-sm text-slate-900 leading-relaxed">Read the Big Question, vote in the Holiday Garland, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
+                        <p className="text-sm text-slate-900 leading-relaxed">Read the Big Question, compare the trade-offs row by row, and unwrap a gift or two. Then hang your ornament on the Holiday Garland to share where you would start.</p>
                       </div>
                       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
                         <div className="flex items-center gap-2 text-amber-900 font-bold text-sm mb-1.5"><BookOpen className="w-4 h-4" /><span>Research & Recipes</span></div>
@@ -5096,93 +5132,6 @@
                         </section>
                       )}
 
-                      {/* HOLIDAY GARLAND: community vote on where to start (THIS, THAT, or a blend) */}
-                      <section className="bg-white rounded-3xl p-6 md:p-7 border border-emerald-700 space-y-5" aria-labelledby="garland-title">
-                        <div className="flex items-start justify-between flex-wrap gap-2">
-                          <div className="flex items-start gap-2.5">
-                            <div className="w-10 h-10 rounded-2xl bg-emerald-900 text-white flex items-center justify-center shrink-0">
-                              <span className="animate-tree-grow text-lg" aria-hidden="true">🎄</span>
-                            </div>
-                            <div>
-                              <h3 id="garland-title" className="text-base font-bold text-slate-900">
-                                The Holiday Garland: Where would you start?
-                              </h3>
-                              <p className="text-sm text-slate-700">For tomorrow's lesson, would you open with pixels, paper, or a blend? Vote and see how other teachers would begin.</p>
-                            </div>
-                          </div>
-                          <div className="text-sm text-slate-700">
-                            <span className="font-bold text-emerald-800">{totalVotes}</span> {totalVotes === 1 ? 'teacher has' : 'teachers have'} voted
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Where would you start?">
-                          {[
-                            { id: 'this', icon: '✨', label: 'Start with THIS', sub: 'Open with the digital tool.', on: 'bg-red-700 border-red-800 text-white', off: 'bg-rose-50 border-rose-300 text-rose-950 hover:border-red-600' },
-                            { id: 'blend', icon: '🎁', label: 'Blend both', sub: 'Use pixels and paper in the same lesson.', on: 'bg-amber-400 border-amber-600 text-slate-950', off: 'bg-amber-50 border-amber-300 text-amber-950 hover:border-amber-600' },
-                            { id: 'that', icon: '🎄', label: 'Start with THAT', sub: 'Open with the hands-on strategy.', on: 'bg-emerald-800 border-emerald-900 text-white', off: 'bg-emerald-50 border-emerald-300 text-emerald-950 hover:border-emerald-700' }
-                          ].map(opt => {
-                            const mine = activeVoteData.userVote === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => handleTinselVote(currentModule.id, opt.id)}
-                                aria-pressed={mine}
-                                className={`p-4 rounded-2xl border-2 text-left transition-colors ${mine ? opt.on : opt.off}`}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-base font-bold flex items-center gap-1.5">
-                                    <span aria-hidden="true">{opt.icon}</span>
-                                    <span>{opt.label}</span>
-                                  </span>
-                                  {mine && (
-                                    <span className="text-sm font-semibold flex items-center gap-1">
-                                      <Check className="w-4 h-4 stroke-[3]" />
-                                      <span>My vote</span>
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-sm mt-1">{opt.sub}</p>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Garland results: one strand, three colors, in the same order as the buttons */}
-                        <div className="space-y-2">
-                          <div
-                            role="img"
-                            aria-label={totalVotes === 0 ? 'No votes yet' : `Results: ${thisPercent}% start with THIS, ${blendPercent}% blend both, ${thatPercent}% start with THAT`}
-                            className="h-5 w-full rounded-full overflow-hidden flex bg-slate-200 border border-slate-300"
-                          >
-                            {totalVotes > 0 && (
-                              <>
-                                <div className="h-full bg-red-700 transition-all duration-700" style={{ width: `${thisPercent}%` }} />
-                                <div className="h-full bg-amber-400 transition-all duration-700" style={{ width: `${blendPercent}%` }} />
-                                <div className="h-full bg-emerald-800 transition-all duration-700" style={{ width: `${thatPercent}%` }} />
-                              </>
-                            )}
-                          </div>
-                          <div className="grid grid-cols-3 text-sm font-semibold">
-                            <span className="text-red-800">✨ THIS {totalVotes ? `${thisPercent}%` : '—'}</span>
-                            <span className="text-amber-900 text-center">🎁 Blend {totalVotes ? `${blendPercent}%` : '—'}</span>
-                            <span className="text-emerald-800 text-right">THAT {totalVotes ? `${thatPercent}%` : '—'} 🎄</span>
-                          </div>
-                          <p className="text-sm text-center text-slate-700 pt-1">
-                            {(() => {
-                              if (totalVotes === 0) return 'No votes yet. Be the first to hang an ornament on the garland!';
-                              const ranked = [
-                                ['this', activeVoteData.thisCount, 'starting with THIS'],
-                                ['blend', activeVoteData.blendCount, 'blending both'],
-                                ['that', activeVoteData.thatCount, 'starting with THAT']
-                              ].sort((x, y) => y[1] - x[1]);
-                              if (ranked[0][1] === ranked[1][1]) return "It's close! Teachers are split on where to start, and every choice can work.";
-                              return `Most teachers so far would begin by ${ranked[0][2]}. There's no wrong answer: it depends on your students and your goal.`;
-                            })()}
-                          </p>
-                        </div>
-                      </section>
-
                       {/* UNWRAPPING THE TRADE-OFFS: HEAD-TO-HEAD BOARD */}
                       <div className="space-y-4">
                         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -5325,6 +5274,110 @@
                           </div>
                         </div>
                       </div>
+
+                      {/* HOLIDAY GARLAND: after exploring the gifts, vote on where you'd start (THIS, THAT, or a blend) */}
+                      <section className="rounded-3xl overflow-hidden border-2 border-emerald-800 shadow-md" aria-labelledby="garland-title">
+                        <div className="bg-emerald-900 text-white">
+                          <div className="garland-pattern px-5 pt-3 pb-2">
+                            <div className="string-lights" aria-hidden="true">
+                              {Array.from({ length: 15 }).map((_, i) => <span key={i} className="bulb" />)}
+                            </div>
+                          </div>
+                          <div className="flex items-start justify-between flex-wrap gap-3 px-5 pt-3 pb-5">
+                            <div>
+                              <h3 id="garland-title" className="text-xl font-bold flex items-center gap-2">
+                                <span className="animate-tree-grow" aria-hidden="true">🎄</span>
+                                <span>The Holiday Garland</span>
+                                <span className="animate-twinkle text-amber-300" aria-hidden="true">✨</span>
+                              </h3>
+                              <p className="text-base text-amber-200 font-semibold mt-0.5">You've unwrapped the gifts. For tomorrow's lesson, where would you start?</p>
+                            </div>
+                            <div className="bg-emerald-950/80 border border-amber-300/60 rounded-xl px-3 py-1.5 text-sm">
+                              <span className="font-bold text-amber-300">{totalVotes}</span> {totalVotes === 1 ? 'ornament' : 'ornaments'} hung
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-gradient-to-b from-amber-50 to-white p-5 md:p-6 space-y-5">
+                          <div className="grid grid-cols-3 gap-2 sm:gap-4" role="group" aria-label="Where would you start?">
+                            {[
+                              { id: 'this', icon: '✨', team: 'Team Tinsel', label: 'Start with THIS', sub: 'Open with the digital tool.', color: 'text-red-800' },
+                              { id: 'blend', icon: '🎁', team: 'Team Garland', label: 'Blend both', sub: 'Weave pixels and paper into one lesson.', color: 'text-amber-900' },
+                              { id: 'that', icon: '🎄', team: 'Team Evergreen', label: 'Start with THAT', sub: 'Open with the hands-on strategy.', color: 'text-emerald-800' }
+                            ].map(opt => {
+                              const mine = activeVoteData.userVote === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => handleTinselVote(currentModule.id, opt.id)}
+                                  aria-pressed={mine}
+                                  className="ornament-btn"
+                                >
+                                  <span className="ornament-hook" aria-hidden="true" />
+                                  <span className={`bauble bauble-${opt.id} ${mine ? 'is-mine' : ''}`} aria-hidden="true">{opt.icon}</span>
+                                  <span className={`mt-3 text-sm font-semibold ${opt.color}`}>{opt.team}</span>
+                                  <span className="text-base font-bold text-slate-900 leading-tight">{opt.label}</span>
+                                  <span className="hidden sm:block text-sm text-slate-700 mt-1">{opt.sub}</span>
+                                  {mine && (
+                                    <span className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-emerald-900 bg-amber-200 px-2.5 py-0.5 rounded-full">
+                                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                      <span className="sm:hidden">Mine</span>
+                                      <span className="hidden sm:inline">My ornament</span>
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* The garland strand: same order and colors as the ornaments */}
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <span className="animate-twinkle text-amber-500 text-lg" aria-hidden="true">⭐</span>
+                              <div
+                                role="img"
+                                aria-label={totalVotes === 0 ? 'No votes yet' : `Results: ${thisPercent}% start with THIS, ${blendPercent}% blend both, ${thatPercent}% start with THAT`}
+                                className="garland-strand flex-1"
+                              >
+                                {totalVotes > 0 && (
+                                  <>
+                                    <div className="strand-seg bg-red-700" style={{ width: `${thisPercent}%` }} />
+                                    <div className="strand-seg bg-amber-400" style={{ width: `${blendPercent}%` }} />
+                                    <div className="strand-seg bg-emerald-800" style={{ width: `${thatPercent}%` }} />
+                                  </>
+                                )}
+                              </div>
+                              <span className="animate-tree-grow text-lg" aria-hidden="true">🎄</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-sm font-semibold">
+                              <span className="text-red-800">✨ Tinsel {totalVotes ? `${thisPercent}%` : '—'}</span>
+                              <span className="text-amber-900 text-center">🎁 Garland {totalVotes ? `${blendPercent}%` : '—'}</span>
+                              <span className="text-emerald-800 text-right">Evergreen {totalVotes ? `${thatPercent}%` : '—'} 🎄</span>
+                            </div>
+                          </div>
+
+                          <div className="text-center">
+                            <p className="text-base font-semibold text-slate-900">
+                              {(() => {
+                                if (totalVotes === 0) return '🎄 The garland is bare! Hang the first ornament.';
+                                const ranked = [
+                                  ['this', activeVoteData.thisCount],
+                                  ['blend', activeVoteData.blendCount],
+                                  ['that', activeVoteData.thatCount]
+                                ].sort((x, y) => y[1] - x[1]);
+                                if (ranked[0][1] === ranked[1][1]) return "🎀 It's a tie on the garland! Teachers are split on where to start.";
+                                return {
+                                  this: '✨ Tinsel is twinkling: most teachers would start with THIS.',
+                                  blend: '🎁 The garland glows gold: most teachers would blend both!',
+                                  that: '🎄 Evergreen leads: most teachers would start with THAT.'
+                                }[ranked[0][0]];
+                              })()}
+                            </p>
+                            <p className="text-sm text-slate-700 mt-1">There's no wrong answer. It depends on your students and your goal, and you can move your ornament anytime.</p>
+                          </div>
+                        </div>
+                      </section>
 
                       <div className="flex justify-end pt-4">
                         <button
