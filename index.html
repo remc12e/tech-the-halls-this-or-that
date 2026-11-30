@@ -15,6 +15,8 @@
   
   <style>
     html { font-size: 106.25%; }
+    html[data-text-size="large"] { font-size: 118.75%; }
+    html[data-text-size="larger"] { font-size: 131.25%; }
     body { font-family: 'Inter', sans-serif; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: #f1f5f9; }
@@ -160,6 +162,11 @@
       .no-print { display: none !important; }
     }
   </style>
+
+  <script>
+    // Apply the saved text size before the page draws.
+    try { var ts = localStorage.getItem('remc12e_tth_textsize'); if (ts === 'large' || ts === 'larger') document.documentElement.setAttribute('data-text-size', ts); } catch (e) {}
+  </script>
 
   <!-- Standalone React & Babel Setup -->
   <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
@@ -351,7 +358,7 @@
       title: 'Tech the Halls: This or That!',
       instructor: 'Anna McCrumb',
       datesLabel: 'Dec 7 – Jan 8',
-      startDate: '2026-11-25',
+      startDate: '2026-12-07',
       endDate: '2027-01-08',
       hoursPerItem: 1,
       maxScech: 5
@@ -381,7 +388,7 @@
             <span>About the Final Reflection (Capstone)</span>
           </h4>
           <p className="text-sm text-slate-900 font-medium mt-1 leading-relaxed">{CAPSTONE_INFO.summary}</p>
-          <p className="text-xs font-black text-slate-900 mt-3 mb-1.5">Choose any format:</p>
+          <p className="text-sm font-black text-slate-900 mt-3 mb-1.5">Choose any format:</p>
           <ul className="flex flex-wrap gap-2">
             {CAPSTONE_INFO.formats.map(f => (
               <li key={f} className="text-xs font-bold text-slate-900 bg-white border border-amber-300 rounded-full px-3 py-1">{f}</li>
@@ -414,6 +421,80 @@
       { key: 'final', modId: null, short: 'Final Reflection', label: 'Final Reflection (Capstone)', activity: 'integration artifact' }
     ];
     const EMPTY_LOGS = { m1: [], m2: [], m3: [], m4: [], final: [] };
+    const EMPTY_CAPSTONE = {
+      submissionType: 'link', artifactUrl: '', lessonTitle: '',
+      lessonGrade: 'Middle School (6-8)', lessonHighTech: '', lessonLowTech: '',
+      lessonIntegrationPlan: '', notesForReviewer: ''
+    };
+
+    // Serialize cloud writes; only the latest acknowledged draft can say Saved.
+    function createCourseSaver(write, onStatus) {
+      let context = null;
+      let epoch = 0;
+      let savedSignature = null;
+      let queue = Promise.resolve();
+      let active = null;
+      let pending = 0;
+      return {
+        update(next) {
+          if (!context || context.uid !== next.uid || context.allowed !== next.allowed) {
+            epoch += 1;
+            savedSignature = null;
+            active = null;
+            pending = 0;
+            queue = Promise.resolve();
+          }
+          context = next;
+        },
+        pause() {
+          epoch += 1;
+          active = null;
+          pending = 0;
+          queue = Promise.resolve();
+          if (context) context = { ...context, allowed: false };
+        },
+        canWrite() { return Boolean(context && context.allowed); },
+        isSaved() { return Boolean(context && context.allowed && pending === 0 && savedSignature === context.signature); },
+        save() {
+          if (!context || !context.allowed) return Promise.resolve(false);
+          const snapshot = context;
+          const session = epoch;
+          if (pending === 0 && savedSignature === snapshot.signature) return Promise.resolve(true);
+          if (active && active.session === session && active.signature === snapshot.signature) return active.promise;
+          onStatus('saving');
+          pending += 1;
+          const current = () => epoch === session && context && context.allowed && context.uid === snapshot.uid;
+          const promise = queue.then(async () => {
+            if (!current()) return false;
+            await write(snapshot.uid, snapshot.payload);
+            if (!current()) return false;
+            savedSignature = snapshot.signature;
+            return context.signature === snapshot.signature;
+          }).catch(err => {
+            if (current() && context.signature === snapshot.signature) {
+              console.error(err);
+              onStatus('error');
+            }
+            return false;
+          }).then(result => {
+            if (epoch === session) {
+              pending -= 1;
+              if (pending === 0 && current() && savedSignature === context.signature) onStatus('saved');
+            }
+            return result && current() && pending === 0 && savedSignature === context.signature;
+          });
+          queue = promise;
+          active = { session, signature: snapshot.signature, promise };
+          promise.then(() => { if (active && active.promise === promise) active = null; });
+          return promise;
+        }
+      };
+    }
+
+    const waitForCourseSave = (promise) => new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 8000);
+      promise.then(result => { clearTimeout(timer); resolve(result); }, () => { clearTimeout(timer); resolve(false); });
+    });
 
     const TIME_OPTIONS = (() => {
       const out = [];
@@ -428,7 +509,17 @@
     const entryHours = (e) => Math.max(0, (toMin(e.end) - toMin(e.start)) / 60);
     const totalHours = (entries) => (entries || []).reduce((sum, e) => sum + entryHours(e), 0);
     const fmtHours = (h) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
-    const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    // All course dates and deadlines follow Michigan time, wherever the teacher's device is set.
+    const COURSE_TZ = 'America/Detroit';
+    const todayISO = () => {
+      try {
+        // en-CA formats as YYYY-MM-DD
+        return new Intl.DateTimeFormat('en-CA', { timeZone: COURSE_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      } catch (e) {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+    };
     const courseClosed = () => todayISO() > COURSE_CONFIG.endDate;
 
     function TimeLogCard({ item, entries, allLogs, onChange, activityDone }) {
@@ -440,9 +531,14 @@
       const hours = totalHours(list);
       const pct = Math.min(100, Math.round((hours / COURSE_CONFIG.hoursPerItem) * 100));
       const today = todayISO();
-      const maxDate = today < COURSE_CONFIG.endDate ? today : COURSE_CONFIG.endDate;
+      const beforeCourse = today < COURSE_CONFIG.startDate;
+      // Avoid an impossible min > max date range before the course starts.
+      const maxDate = beforeCourse ? COURSE_CONFIG.startDate : (today < COURSE_CONFIG.endDate ? today : COURSE_CONFIG.endDate);
+      const remainingHours = Math.max(0, COURSE_CONFIG.hoursPerItem - hours);
+      const timeNeeded = `${fmtHours(remainingHours)} more hour${remainingHours === 1 ? '' : 's'}`;
 
       const add = () => {
+        if (beforeCourse) { setErr(`Time logging opens on ${fmtDate(COURSE_CONFIG.startDate)}. Only time worked during the course can be logged.`); return; }
         if (!date) { setErr('Choose the date you worked.'); return; }
         if (date < COURSE_CONFIG.startDate || date > COURSE_CONFIG.endDate) { setErr(`Please choose a date during the course (${fmtDate(COURSE_CONFIG.startDate)} to ${fmtDate(COURSE_CONFIG.endDate)}).`); return; }
         if (date > today) { setErr("You can't log time for a future date."); return; }
@@ -469,7 +565,7 @@
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
               <h3 className="text-base font-black text-slate-900">⏱️ {item.short} Time Log</h3>
-              <p className="text-xs text-slate-800 font-medium mt-0.5 max-w-xl">
+              <p className="text-sm text-slate-800 font-medium mt-0.5 max-w-xl">
                 Log the dates and times you spent on this part of the course, including reading, activities, and trying ideas with students. Use half-hour increments. {COURSE_CONFIG.hoursPerItem} hour counts toward your SCECH.
               </p>
             </div>
@@ -502,15 +598,20 @@
             </ul>
           )}
 
+          <p id={`log-dates-${item.key}`} className="text-xs text-slate-800 leading-relaxed" role={beforeCourse ? 'status' : undefined}>
+            {beforeCourse
+              ? `Time logging opens on ${fmtDate(COURSE_CONFIG.startDate)}. Eligible course dates are ${fmtDate(COURSE_CONFIG.startDate)} through ${fmtDate(COURSE_CONFIG.endDate)}. Future dates cannot be logged.`
+              : `Choose a date from ${fmtDate(COURSE_CONFIG.startDate)} through ${fmtDate(maxDate)}. Future dates cannot be logged.`}
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
             <div>
               <label htmlFor={`log-date-${item.key}`} className="block text-[0.8125rem] font-black text-slate-900 mb-1">Date</label>
-              <input id={`log-date-${item.key}`} type="date" min={COURSE_CONFIG.startDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)}
+              <input id={`log-date-${item.key}`} type="date" min={COURSE_CONFIG.startDate} max={maxDate} disabled={beforeCourse} aria-describedby={`log-dates-${item.key}`} value={date} onChange={(e) => setDate(e.target.value)}
                 className="w-full p-2 rounded-lg border-2 border-slate-300 text-xs focus:border-emerald-600 focus:outline-none" />
             </div>
             <div>
               <label htmlFor={`log-start-${item.key}`} className="block text-[0.8125rem] font-black text-slate-900 mb-1">Start</label>
-              <select id={`log-start-${item.key}`} value={start} onChange={(e) => setStart(e.target.value)}
+              <select id={`log-start-${item.key}`} disabled={beforeCourse} value={start} onChange={(e) => setStart(e.target.value)}
                 className="w-full p-2 rounded-lg border-2 border-slate-300 text-xs bg-white focus:border-emerald-600 focus:outline-none">
                 <option value="">Start time</option>
                 {TIME_OPTIONS.map(t => <option key={t} value={t}>{fmtTime(t)}</option>)}
@@ -518,27 +619,29 @@
             </div>
             <div>
               <label htmlFor={`log-end-${item.key}`} className="block text-[0.8125rem] font-black text-slate-900 mb-1">End</label>
-              <select id={`log-end-${item.key}`} value={end} onChange={(e) => setEnd(e.target.value)}
+              <select id={`log-end-${item.key}`} disabled={beforeCourse} value={end} onChange={(e) => setEnd(e.target.value)}
                 className="w-full p-2 rounded-lg border-2 border-slate-300 text-xs bg-white focus:border-emerald-600 focus:outline-none">
                 <option value="">End time</option>
                 {TIME_OPTIONS.map(t => <option key={t} value={t}>{fmtTime(t)}</option>)}
               </select>
             </div>
-            <button type="button" onClick={add} className="p-2.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-black">
+            <button type="button" onClick={add} disabled={beforeCourse} aria-describedby={`log-dates-${item.key}`} className="p-2.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-black">
               Add time
             </button>
           </div>
-          {err && <p className="text-xs font-bold text-red-800" role="alert">{err}</p>}
+          {err && <p className="text-sm font-bold text-red-800" role="alert">{err}</p>}
 
           <div className={`rounded-xl p-3 text-xs font-bold ${hours >= COURSE_CONFIG.hoursPerItem && activityDone ? 'bg-emerald-50 border border-emerald-400 text-emerald-950' : 'bg-slate-50 border border-slate-300 text-slate-900'}`} role="status">
             {hours >= COURSE_CONFIG.hoursPerItem && activityDone
               ? `✅ SCECH earned for ${item.short}!`
               : hours >= COURSE_CONFIG.hoursPerItem
                 ? `Your hour is logged. Finish your ${item.activity} to earn this SCECH.`
-                : `${fmtHours(COURSE_CONFIG.hoursPerItem - hours)} more hour${COURSE_CONFIG.hoursPerItem - hours === 1 ? '' : 's'} to go${activityDone ? '. Your activity is already done!' : ` (plus your ${item.activity}).`}`}
+                : activityDone
+                  ? `Your ${item.activity} is complete. ${beforeCourse ? `Time logging opens on ${fmtDate(COURSE_CONFIG.startDate)}; you still need to log ${timeNeeded} to earn this SCECH.` : `Log ${timeNeeded} to earn this SCECH.`}`
+                  : `To earn this SCECH, finish your ${item.activity} and log ${timeNeeded}.${beforeCourse ? ` Time logging opens on ${fmtDate(COURSE_CONFIG.startDate)}.` : ''}`}
           </div>
           {hours > COURSE_CONFIG.hoursPerItem && (
-            <p className="text-xs font-bold text-amber-950 bg-amber-50 border border-amber-300 rounded-xl p-3">
+            <p className="text-sm font-bold text-amber-950 bg-amber-50 border border-amber-300 rounded-xl p-3">
               🎉 Great work! You've logged {fmtHours(hours)} hours here. Please note that {COURSE_CONFIG.hoursPerItem} hour per module counts toward SCECHs, with a {COURSE_CONFIG.maxScech} SCECH maximum for this course.
             </p>
           )}
@@ -557,7 +660,7 @@
               <div key={sub.uid || i} style={{ pageBreakAfter: i < subs.length - 1 ? 'always' : 'auto' }} className="text-slate-900 mb-8">
                 <h1 className="text-xl font-black">{COURSE_CONFIG.title}</h1>
                 <div className="text-xs font-bold">Agenda/Time Log • Instructor: {COURSE_CONFIG.instructor} • {COURSE_CONFIG.datesLabel}</div>
-                <p className="text-[0.8125rem] mt-2 leading-snug">
+                <p className="text-sm mt-2 leading-snug">
                   This log sheet documents the dates and hours spent working on course material, including readings, participation in collaborative events, time spent completing course activities, and the application of the course content. Time spent must be equal to or greater than the minimum time for each module to receive the SCECH for that module.
                 </p>
                 <table className="w-full text-xs mt-3 border-collapse">
@@ -608,13 +711,13 @@
                     </tr>
                   </tbody>
                 </table>
-                <p className="text-[0.8125rem] mt-3 leading-snug">
+                <p className="text-sm mt-3 leading-snug">
                   By adding my name below and submitting this form electronically through the course site, I certify that all the information documented on this form is accurate.
                 </p>
-                <p className="text-xs mt-1">
+                <p className="text-sm mt-1">
                   <strong>Electronically signed:</strong> {(sub.certification && sub.certification.signedName) || '—'} • {formatWhen(sub.submittedAt, sub.dateString)}
                 </p>
-                <p className="text-[0.75rem] mt-1">Verification code {sub.verificationCode} • Facilitator status: {sub.status === 'Submitted' ? 'Awaiting Review' : sub.status}</p>
+                <p className="text-sm mt-1">Verification code {sub.verificationCode} • Facilitator status: {sub.status === 'Submitted' ? 'Awaiting Review' : sub.status}</p>
               </div>
             );
           })}
@@ -689,25 +792,30 @@
       );
     }
 
-    function ReleaseSwitch({ label, sub, on, onToggle }) {
+    function ReleaseSwitch({ label, sub, on, onToggle, pending, disabled }) {
       return (
         <div className="flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-slate-200 bg-white">
           <div>
             <div className="text-sm font-black text-slate-900">{label}</div>
             {sub && <div className="text-xs text-slate-800 font-medium">{sub}</div>}
+            <p className="text-sm text-slate-700 mt-1" aria-live="polite">
+              {pending ? 'Saving this setting…' : disabled ? 'Waiting for the saved schedule.' : on ? 'Visible to teachers. Click Open to hide.' : 'Hidden from teachers. Click Hidden to reopen.'}
+            </p>
           </div>
           <button
             type="button"
             role="switch"
+            disabled={disabled || pending}
+            aria-busy={pending || undefined}
             aria-checked={on}
-            aria-label={`${label}: ${on ? 'open to teachers' : 'hidden from teachers'}`}
+            aria-label={`${label}: ${on ? 'open to teachers; click to hide' : 'hidden from teachers; click to reopen'}`}
             onClick={onToggle}
-            className={`relative inline-flex items-center h-8 w-36 rounded-full border-2 text-[0.8125rem] font-black transition-colors shrink-0 ${
+            className={`relative inline-flex items-center h-8 w-36 rounded-full border-2 text-[0.8125rem] font-black transition-colors shrink-0 disabled:opacity-60 disabled:cursor-wait ${
               on ? 'bg-emerald-700 border-emerald-800 text-white' : 'bg-slate-200 border-slate-400 text-slate-800'
             }`}
           >
-            <span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all ${on ? 'left-[calc(100%-1.75rem)]' : 'left-0.5'}`}></span>
-            <span className={`w-full ${on ? 'pr-7 pl-2 text-left' : 'pl-7 pr-2 text-right'}`}>{on ? 'Open' : 'Hidden'}</span>
+            <span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all ${on ? 'right-0.5' : 'left-0.5'}`}></span>
+            <span className={`w-full ${on ? 'pr-7 pl-2 text-left' : 'pl-7 pr-2 text-right'}`}>{pending ? 'Saving…' : on ? 'Open' : 'Hidden'}</span>
           </button>
         </div>
       );
@@ -717,7 +825,7 @@
     const formatWhen = (ts, fallback) => {
       try {
         if (ts && typeof ts.toDate === 'function') {
-          return ts.toDate().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+          return ts.toDate().toLocaleString('en-US', { timeZone: COURSE_TZ, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
         }
       } catch (e) {}
       return fallback || 'Just now';
@@ -736,9 +844,9 @@
     // --- 5E PHASE ORNAMENTS ---
     const PHASE_INFO = {
       Engage: { cls: 'bg-yellow-300 text-yellow-950 border-yellow-600', desc: 'Spark curiosity and surface what students already think.' },
-      Explore: { cls: 'bg-sky-600 text-white border-sky-800', desc: 'Students investigate before you explain.' },
+      Explore: { cls: 'bg-sky-700 text-white border-sky-900', desc: 'Students investigate before you explain.' },
       Explain: { cls: 'bg-violet-600 text-white border-violet-800', desc: 'Students put ideas into words, and you add the vocabulary.' },
-      Elaborate: { cls: 'bg-orange-600 text-white border-orange-800', desc: 'Students apply learning to a new situation.' },
+      Elaborate: { cls: 'bg-orange-700 text-white border-orange-900', desc: 'Students apply learning to a new situation.' },
       Evaluate: { cls: 'bg-slate-800 text-white border-slate-950', desc: 'Students and teachers check understanding.' }
     };
     const PHASE_ORDER = ['Engage', 'Explore', 'Explain', 'Elaborate', 'Evaluate'];
@@ -797,7 +905,7 @@
 
       const all = [...gifts, ...stuffers];
       if (all.length === 0) {
-        return <p className="text-xs text-slate-700">No featured {isThis ? 'tools' : 'strategies'} for this grade band yet.</p>;
+        return <p className="text-sm text-slate-700">No featured {isThis ? 'tools' : 'strategies'} for this grade band yet.</p>;
       }
 
       const openTool = all.find(t => t.name === openName) || null;
@@ -934,10 +1042,10 @@
                 </div>
               )}
 
-              <p className="text-xs text-slate-900 leading-relaxed font-medium">{openTool.whatItIs}</p>
+              <p className="text-sm text-slate-900 leading-relaxed font-medium">{openTool.whatItIs}</p>
 
               <div className={`rounded-xl border-2 border-dashed p-3 bg-white ${isThis ? 'border-rose-300' : 'border-emerald-400'}`}>
-                <p className="text-xs text-slate-900 font-medium leading-relaxed">
+                <p className="text-sm text-slate-900 font-medium leading-relaxed">
                   <strong><span aria-hidden="true">🤔 </span>Before you choose:</strong>{' '}
                   {isThis
                     ? "Does this tool let students do something new, or enhance your teaching in a way that paper can't?"
@@ -951,7 +1059,7 @@
                     <span className="text-[0.8125rem] font-black text-amber-300">⏱️ Santa's Workshop Prep</span>
                     <span className="text-sm font-black text-white">{openTool.prepTime}</span>
                   </div>
-                  <p className="text-xs text-white font-medium leading-relaxed">{openTool.prepDetail}</p>
+                  <p className="text-sm text-white font-medium leading-relaxed">{openTool.prepDetail}</p>
                   {(openTool.prepLinks || []).length > 0 && (
                     <div className="flex flex-col gap-1.5 pt-2">
                       {openTool.prepLinks.map(link => (
@@ -975,14 +1083,14 @@
               {openTool.inClass && (
                 <div className="bg-white border-l-4 border-amber-400 rounded-lg p-3">
                   <div className="text-[0.8125rem] font-black text-slate-900 mb-1">🎄 In Your Classroom</div>
-                  <p className="text-xs text-slate-900 font-medium leading-relaxed">{openTool.inClass}</p>
+                  <p className="text-sm text-slate-900 font-medium leading-relaxed">{openTool.inClass}</p>
                 </div>
               )}
 
               {openTool.tryIt && (
                 <div className="bg-white border-2 border-dashed border-amber-400 rounded-xl p-3">
                   <div className="text-[0.8125rem] font-black text-amber-900 mb-1">🧪 Try It in 10 Minutes</div>
-                  <p className="text-xs text-slate-900 font-medium leading-relaxed">{openTool.tryIt}</p>
+                  <p className="text-sm text-slate-900 font-medium leading-relaxed">{openTool.tryIt}</p>
                 </div>
               )}
 
@@ -1350,7 +1458,7 @@
           name: "winter-blue",
           accentColor: "from-sky-600 to-blue-800",
           headerBorder: "border-sky-500",
-          thisBadge: "bg-sky-600",
+          thisBadge: "bg-sky-700",
           thatBadge: "bg-indigo-700",
           thisCardBorder: "border-sky-500",
           thatCardBorder: "border-indigo-600",
@@ -1650,7 +1758,7 @@
           name: "cinnamon-spice",
           accentColor: "from-amber-600 to-orange-700",
           headerBorder: "border-amber-500",
-          thisBadge: "bg-amber-600",
+          thisBadge: "bg-amber-700",
           thatBadge: "bg-orange-800",
           thisCardBorder: "border-amber-500",
           thatCardBorder: "border-orange-700",
@@ -2642,7 +2750,7 @@
       const row = rows.find(r => r.phase === active) || rows[0];
       return (
         <div className="space-y-3">
-          <p className="text-center text-xs font-bold text-slate-900 pt-1">
+          <p className="text-center text-sm font-bold text-slate-900 pt-1">
             🎯 Start with where your lesson is in the 5E cycle, then choose the tool that does that job best: pixels, paper, or both.
           </p>
           <div className="grid grid-cols-5 gap-1.5" role="tablist" aria-label="5E phases">
@@ -2671,7 +2779,7 @@
                   {tool ? (
                     <GiftTagTray key={`${row.phase}-${side}`} side={side} gifts={[tool]} stuffers={(side === 'this' ? row.thisStuffers : row.thatStuffers) || []} {...trayProps(side)} />
                   ) : (
-                    <p className="text-xs text-slate-700">No tool for this phase yet.</p>
+                    <p className="text-sm text-slate-700">No tool for this phase yet.</p>
                   )}
                 </div>
               );
@@ -2729,7 +2837,7 @@
               {busy ? 'Checking…' : 'Join the Course'}
             </button>
           </form>
-          <p className="text-xs text-slate-700 font-medium text-center mt-4">
+          <p className="text-sm text-slate-700 font-medium text-center mt-4">
             Signed in as <strong>{email}</strong>.{' '}
             <button type="button" onClick={onSignOut} className="underline font-bold text-slate-900">Use a different account</button>
           </p>
@@ -2767,7 +2875,7 @@
       return (
         <div className="bg-white rounded-3xl p-6 border-2 border-slate-200">
           <h3 className="text-lg font-black text-slate-900"><span aria-hidden="true">🎟️ </span>Enrollment Code</h3>
-          <p className="text-xs text-slate-800 font-medium mt-1 leading-relaxed">
+          <p className="text-sm text-slate-800 font-medium mt-1 leading-relaxed">
             Teachers enter this code once, after signing in, before they can save progress, vote, or submit for SCECHs. Changing it doesn't affect anyone already enrolled. Facilitators never need it.
           </p>
           <div className="mt-3 text-sm text-slate-900">
@@ -2811,6 +2919,11 @@
       const [printSubs, setPrintSubs] = useState([]);
       const [released, setReleased] = useState(null);
       const [releaseLoaded, setReleaseLoaded] = useState(false);
+      const [releaseReadReady, setReleaseReadReady] = useState(false);
+      const [releaseError, setReleaseError] = useState('');
+      const [releaseAttempt, setReleaseAttempt] = useState(0);
+      const [releaseBusy, setReleaseBusy] = useState(null);
+      const releaseWriteBusy = useRef(false);
       const [facTab, setFacTab] = useState('submissions');
       const [usersList, setUsersList] = useState([]);
       const [selectedUser, setSelectedUser] = useState(null);
@@ -2824,10 +2937,43 @@
           return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         } catch (e) { return true; }
       });
+      const [textSize, setTextSize] = useState(() => {
+        try {
+          const saved = localStorage.getItem('remc12e_tth_textsize');
+          return saved === 'large' || saved === 'larger' ? saved : 'standard';
+        } catch (e) { return 'standard'; }
+      });
+      useEffect(() => {
+        const root = document.documentElement;
+        if (textSize === 'standard') root.removeAttribute('data-text-size');
+        else root.setAttribute('data-text-size', textSize);
+        try { localStorage.setItem('remc12e_tth_textsize', textSize); } catch (e) {}
+      }, [textSize]);
       const [submitError, setSubmitError] = useState('');
       const [show5E, setShow5E] = useState(true);
       const [authUser, setAuthUser] = useState(null);
-      const [cloudLoaded, setCloudLoaded] = useState(false);
+      // cloudLoaded holds the UID whose draft has actually finished loading.
+      const [cloudLoaded, setCloudLoaded] = useState(null);
+      const [browserLoaded, setBrowserLoaded] = useState(false);
+      const [loadError, setLoadError] = useState('');
+      const [loadAttempt, setLoadAttempt] = useState(0);
+      const [enrollmentError, setEnrollmentError] = useState('');
+      const [enrollmentAttempt, setEnrollmentAttempt] = useState(0);
+      const [manualSaveBusy, setManualSaveBusy] = useState(false);
+      const [signOutPending, setSignOutPending] = useState(false);
+      const authUidRef = useRef(null);
+      const facilitatorAccessRef = useRef(false);
+      const signingOutRef = useRef(false);
+      const signOutBusyRef = useRef(false);
+      const courseSaver = useRef(null);
+      if (!courseSaver.current) {
+        courseSaver.current = createCourseSaver(
+          (uid, payload) => fbDb.collection('users').doc(uid).set({
+            ...payload, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true }),
+          status => setSyncStatus(status)
+        );
+      }
       const [syncStatus, setSyncStatus] = useState('idle');
       const [signInEmail, setSignInEmail] = useState('');
       const [signInState, setSignInState] = useState('idle');
@@ -2864,16 +3010,7 @@
 
       const [notes, setNotes] = useState(initialReflections);
 
-      const [capstoneData, setCapstoneData] = useState({
-        submissionType: 'link', 
-        artifactUrl: '',
-        lessonTitle: '',
-        lessonGrade: 'Middle School (6-8)',
-        lessonHighTech: '',
-        lessonLowTech: '',
-        lessonIntegrationPlan: '',
-                notesForReviewer: ''
-      });
+      const [capstoneData, setCapstoneData] = useState(EMPTY_CAPSTONE);
 
       const [isSubmitting, setIsSubmitting] = useState(false);
       const [toastMessage, setToastMessage] = useState('');
@@ -2917,12 +3054,15 @@
           if (savedFavs) setFavoriteTools(JSON.parse(savedFavs));
           const savedLogs = localStorage.getItem('remc12e_tth_timelogs');
           if (savedLogs) setTimeLogs({ ...EMPTY_LOGS, ...JSON.parse(savedLogs) });
+          const savedCapstone = localStorage.getItem('remc12e_tth_capstone');
+          if (savedCapstone) setCapstoneData({ ...EMPTY_CAPSTONE, ...JSON.parse(savedCapstone) });
           const saved5E = localStorage.getItem('remc12e_tth_show5e');
           if (saved5E !== null) setShow5E(saved5E === 'true');
           localStorage.removeItem('remc12e_tth_tinsel_votes'); // old sample counts, no longer used
         } catch (e) {
           console.log("Local storage initialized");
         }
+        setBrowserLoaded(true);
       }, []);
 
       // --- SIGN-IN: Google (main) + email & password (backup) ---
@@ -2942,7 +3082,7 @@
           provider.setCustomParameters({ prompt: 'select_account' });
           await fbAuth.signInWithPopup(provider);
           resetAuthForm();
-          triggerToast('🎄 You\'re signed in! Your work now saves to your account.');
+          triggerToast('🎄 You\'re signed in! Checking your course access…');
         } catch (err) {
           const code = (err && err.code) || '';
           if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) {
@@ -3024,11 +3164,13 @@
         try {
           await user.reload();
           const fresh = fbAuth.currentUser;
-          if (fresh && fresh.emailVerified) {
+          if (!fresh || fresh.uid !== user.uid || authUidRef.current !== user.uid) return;
+          if (fresh.emailVerified) {
             await fresh.getIdToken(true); // make sure the database sees the confirmed email
+            if (fbAuth.currentUser?.uid !== user.uid || authUidRef.current !== user.uid) return;
             setEmailVerified(true);
             setVerifyNote('');
-            if (showMessage) triggerToast('✅ Email confirmed! Your work now saves to your account.');
+            if (showMessage) triggerToast('✅ Email confirmed! Checking your course access…');
           } else if (showMessage) {
             setVerifyNote("We don't see the confirmation yet. Click the link in your email, then try again.");
           }
@@ -3048,43 +3190,93 @@
         }
       };
 
-      const handleSignOut = async () => {
-        if (!fbAuth) return;
-        await fbAuth.signOut();
-        // Clear this device so the next person on a shared computer starts fresh
+      const resetAccountWork = () => {
         setNotes(initialReflections);
         setFavoriteTools([]);
         setTimeLogs(EMPTY_LOGS);
+        setCapstoneData({ ...EMPTY_CAPSTONE });
         setMyVotes({});
+        setParticipantInfo({ name: '', email: '', district: '', picNumber: '' });
         setCertAgreed(false);
         setCertName('');
-        setParticipantInfo({ name: '', email: '', district: '', picNumber: '' });
+        setConfirmOpen(false);
+        setIsPrintModalOpen(false);
+        setSelectedSubmission(null);
+        setSelectedUser(null);
+        setUsersList([]);
+        setSubmissionsList([]);
+        setMySubmission(null);
+        setReviewNoteDraft('');
+        setPrintSubs([]);
+        setPrintMode('desk');
+        setSubmitError('');
+        setManualSaveBusy(false);
+        setCurrentView('welcome');
+        setModuleStep(0);
         try {
-          ['remc12e_tth_notes', 'remc12e_tth_info', 'remc12e_tth_favorites', 'remc12e_tth_timelogs'].forEach(k => localStorage.removeItem(k));
+          ['notes', 'info', 'favorites', 'timelogs', 'capstone', 'owner'].forEach(key => localStorage.removeItem('remc12e_tth_' + key));
         } catch (e) {}
-        setSignInEmail('');
-        resetAuthForm();
-        setVerifyNote('');
-        setSyncStatus('idle');
-        triggerToast('Signed out. Your work is safe in your account.');
+      };
+
+      const handleSignOut = async () => {
+        if (!fbAuth || signOutBusyRef.current) return;
+        signOutBusyRef.current = true;
+        setSignOutPending(true);
+        try {
+          // Flush the latest draft before clearing this shared device.
+          if (cloudLoaded === authUser?.uid && !courseSaver.current.isSaved()) {
+            const saved = courseSaver.current.canWrite() && await waitForCourseSave(courseSaver.current.save()) && courseSaver.current.isSaved();
+            if (!saved && !window.confirm('Your latest changes have not reached your account. Sign out anyway? Unsaved work on this device will be cleared.')) return;
+          }
+          signingOutRef.current = true;
+          courseSaver.current.pause();
+          await fbAuth.signOut();
+          setSignInEmail('');
+          resetAuthForm();
+          setVerifyNote('');
+          triggerToast('Signed out. This device has been cleared.');
+        } catch (err) {
+          signingOutRef.current = false;
+          console.error(err);
+          triggerToast('Could not sign out. Please try again.');
+        } finally {
+          signOutBusyRef.current = false;
+          setSignOutPending(false);
+        }
       };
 
       // Watch sign-in state; recheck email confirmation when a teacher returns to this tab
       useEffect(() => {
         if (!fbAuth) return;
         const unsubscribe = fbAuth.onAuthStateChanged(async (user) => {
-          setAuthUser(user);
-          if (!user) {
-            setCloudLoaded(false);
+          const uid = user ? user.uid : null;
+          const previousUid = authUidRef.current;
+          let cachedOwner = null;
+          try { cachedOwner = localStorage.getItem('remc12e_tth_owner'); } catch (e) {}
+          if (previousUid !== uid || (cachedOwner && cachedOwner !== uid)) {
+            courseSaver.current.pause();
+            setCloudLoaded(null);
             setEmailVerified(false);
-            return;
+            setFacilitatorChecked(false);
+            setIsFacilitator(false);
+            setEnrolled(null);
+            setEnrollmentError('');
+            setLoadError('');
+            setSyncStatus('idle');
+            if (previousUid || cachedOwner) resetAccountWork();
           }
+          authUidRef.current = uid;
+          signingOutRef.current = false;
+          setAuthUser(user);
+          if (!user) return;
           if (!user.emailVerified) {
             try { await user.reload(); } catch (e) {}
           }
           const fresh = fbAuth.currentUser;
-          if (fresh && fresh.emailVerified) {
+          if (!fresh || fresh.uid !== uid || authUidRef.current !== uid) return;
+          if (fresh.emailVerified) {
             try { await fresh.getIdToken(true); } catch (e) {}
+            if (fbAuth.currentUser?.uid !== uid || authUidRef.current !== uid) return;
             setEmailVerified(true);
           } else {
             setEmailVerified(false);
@@ -3101,84 +3293,141 @@
         };
       }, []);
 
-      // Is this teacher enrolled (entered the course code)?
+      facilitatorAccessRef.current = isFacilitator && facilitatorChecked;
+
+      // Wait for an acknowledged enrollment, not an optimistic local write.
       useEffect(() => {
         if (!fbDb || !authUser || !emailVerified) { setEnrolled(null); return; }
-        const unsub = fbDb.collection('enrollments').doc(authUser.uid).onSnapshot(
-          snap => setEnrolled(snap.exists),
-          () => setEnrolled(false)
+        let cancelled = false;
+        const uid = authUser.uid;
+        setEnrollmentError('');
+        const unsub = fbDb.collection('enrollments').doc(uid).onSnapshot(
+          { includeMetadataChanges: true },
+          snap => {
+            if (cancelled || authUidRef.current !== uid || snap.metadata.hasPendingWrites) return;
+            if (!snap.exists && !facilitatorAccessRef.current) courseSaver.current.pause();
+            setEnrollmentError('');
+            setEnrolled(snap.exists);
+          },
+          err => {
+            if (cancelled || authUidRef.current !== uid) return;
+            console.error(err);
+            if (!facilitatorAccessRef.current) courseSaver.current.pause();
+            setEnrolled(null);
+            setEnrollmentError('Could not check your enrollment. Check your connection and try again.');
+          }
         );
-        return () => unsub();
-      }, [authUser, emailVerified]);
+        return () => { cancelled = true; unsub(); };
+      }, [authUser, emailVerified, enrollmentAttempt]);
 
-      const canSync = isFacilitator || enrolled === true;
+      const canSync = Boolean(authUser && emailVerified && facilitatorChecked && (isFacilitator || enrolled === true));
       const needsEnrollment = Boolean(fbDb && authUser && emailVerified && facilitatorChecked && !isFacilitator && enrolled === false);
+      const accountLoading = Boolean(fbDb && authUser && emailVerified && !needsEnrollment &&
+        (!facilitatorChecked || (!isFacilitator && enrolled === null) || (canSync && cloudLoaded !== authUser.uid)));
 
       const handleEnroll = async (cleanCode) => {
-        await fbDb.collection('enrollments').doc(authUser.uid).set({
+        const uid = authUser.uid;
+        await fbDb.collection('enrollments').doc(uid).set({
           code: cleanCode,
           email: authUser.email || '',
           enrolledAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        triggerToast('🎉 You\'re enrolled! Your progress will now save automatically.');
+        if (authUidRef.current === uid) triggerToast('🎉 You\'re enrolled! Loading your saved work…');
       };
 
-      // Load this teacher's saved work from the cloud (or move existing browser work into the cloud)
+      // Never save an account's draft until that same account has loaded.
       useEffect(() => {
-        if (!fbDb || !authUser || !emailVerified || !canSync) return;
+        if (!fbDb || !authUser || !canSync || cloudLoaded === authUser.uid) return;
         let cancelled = false;
-        const ref = fbDb.collection('users').doc(authUser.uid);
-        ref.get().then(snap => {
-          if (cancelled) return;
+        const uid = authUser.uid;
+        setLoadError('');
+        fbDb.collection('users').doc(uid).get({ source: 'server' }).then(snap => {
+          if (cancelled || authUidRef.current !== uid) return;
           if (snap.exists) {
             const d = snap.data() || {};
-            if (d.notes) setNotes({ ...initialReflections, ...d.notes });
-            if (Array.isArray(d.favorites)) setFavoriteTools(d.favorites);
-            if (d.participantInfo) setParticipantInfo(prev => ({ ...prev, ...d.participantInfo }));
+            setNotes({ ...initialReflections, ...(d.notes || {}) });
+            setFavoriteTools(Array.isArray(d.favorites) ? d.favorites : []);
+            setParticipantInfo({ name: '', email: authUser.email || '', district: '', picNumber: '', ...(d.participantInfo || {}) });
             if (typeof d.show5E === 'boolean') setShow5E(d.show5E);
             if (d.grade) setActiveGrade(d.grade);
-            if (d.capstoneDraft) setCapstoneData(prev => ({ ...prev, ...d.capstoneDraft }));
-            if (d.timeLogs) setTimeLogs({ ...EMPTY_LOGS, ...d.timeLogs });
-            if (d.votes) setMyVotes(d.votes);
+            setCapstoneData({ ...EMPTY_CAPSTONE, ...(d.capstoneDraft || {}) });
+            setTimeLogs({ ...EMPTY_LOGS, ...(d.timeLogs || {}) });
+            setMyVotes(d.votes || {});
+          } else {
+            setParticipantInfo(prev => ({ ...prev, email: prev.email || authUser.email || '' }));
           }
-          setParticipantInfo(prev => (prev.email ? prev : { ...prev, email: authUser.email || '' }));
-          setCloudLoaded(true);
+          setCloudLoaded(uid);
         }).catch(err => {
+          if (cancelled || authUidRef.current !== uid) return;
           console.error(err);
+          setLoadError('Your saved work could not be loaded. Check your connection and try again.');
           setSyncStatus('error');
         });
         return () => { cancelled = true; };
-      }, [authUser, emailVerified, canSync]);
+      }, [authUser, canSync, cloudLoaded, loadAttempt]);
 
-      // Save to the cloud a moment after anything changes
+      const coursePayload = {
+        email: authUser?.email || '', notes, favorites: favoriteTools, participantInfo,
+        show5E, grade: activeGrade, timeLogs,
+        capstoneDraft: {
+          submissionType: capstoneData.submissionType === 'lessonPlan' ? 'lessonPlan' : 'link',
+          artifactUrl: capstoneData.artifactUrl || '', lessonTitle: capstoneData.lessonTitle || '',
+          lessonGrade: capstoneData.lessonGrade || '', lessonHighTech: capstoneData.lessonHighTech || '',
+          lessonLowTech: capstoneData.lessonLowTech || '', lessonIntegrationPlan: capstoneData.lessonIntegrationPlan || ''
+        }
+      };
+      const courseSignature = JSON.stringify(coursePayload);
+      const canSaveWork = Boolean(fbDb && canSync && cloudLoaded === authUser?.uid &&
+        fbAuth.currentUser?.uid === authUser.uid && !signingOutRef.current);
+      courseSaver.current.update({ uid: authUser?.uid || null, allowed: canSaveWork, signature: courseSignature, payload: coursePayload });
+
+      // Keep a device copy too; its owner prevents one account inheriting another's draft.
+      const cacheCourseWork = () => {
+        try {
+          localStorage.setItem('remc12e_tth_notes', JSON.stringify(notes));
+          localStorage.setItem('remc12e_tth_info', JSON.stringify(participantInfo));
+          localStorage.setItem('remc12e_tth_favorites', JSON.stringify(favoriteTools));
+          localStorage.setItem('remc12e_tth_timelogs', JSON.stringify(timeLogs));
+          localStorage.setItem('remc12e_tth_capstone', JSON.stringify(capstoneData));
+          if (authUser) localStorage.setItem('remc12e_tth_owner', authUser.uid);
+          return true;
+        } catch (err) { return false; }
+      };
       useEffect(() => {
-        if (!fbDb || !authUser || !cloudLoaded) return;
-        setSyncStatus('saving');
-        const t = setTimeout(() => {
-          fbDb.collection('users').doc(authUser.uid).set({
-            email: authUser.email || '',
-            notes,
-            favorites: favoriteTools,
-            participantInfo,
-            show5E,
-            grade: activeGrade,
-            timeLogs,
-            capstoneDraft: {
-              submissionType: capstoneData.submissionType === 'lessonPlan' ? 'lessonPlan' : 'link',
-              artifactUrl: capstoneData.artifactUrl || '',
-              lessonTitle: capstoneData.lessonTitle || '',
-              lessonGrade: capstoneData.lessonGrade || '',
-              lessonHighTech: capstoneData.lessonHighTech || '',
-              lessonLowTech: capstoneData.lessonLowTech || '',
-              lessonIntegrationPlan: capstoneData.lessonIntegrationPlan || ''
-            },
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }, { merge: true })
-            .then(() => setSyncStatus('saved'))
-            .catch(err => { console.error(err); setSyncStatus('error'); });
-        }, 900);
-        return () => clearTimeout(t);
-      }, [notes, favoriteTools, participantInfo, show5E, activeGrade, capstoneData, timeLogs, authUser, cloudLoaded]);
+        if (browserLoaded && !signingOutRef.current && (!authUser || cloudLoaded === authUser.uid)) cacheCourseWork();
+      }, [browserLoaded, courseSignature, cloudLoaded, authUser]);
+
+      // Cancel pending autosaves as soon as enrollment or account access changes.
+      useEffect(() => {
+        if (!canSaveWork) return;
+        if (!courseSaver.current.isSaved()) setSyncStatus('saving');
+        const timer = setTimeout(() => courseSaver.current.save(), 900);
+        return () => clearTimeout(timer);
+      }, [courseSignature, canSaveWork]);
+
+      const saveCourseWork = async () => {
+        if (manualSaveBusy) return;
+        if (!authUser || !emailVerified) {
+          triggerToast(cacheCourseWork()
+            ? 'Saved in this browser only. Sign in, confirm your email, and enter the course code to save to your account.'
+            : 'Could not save in this browser. Please sign in and enroll to save your work.');
+          return;
+        }
+        if (!canSaveWork) {
+          triggerToast(needsEnrollment ? 'Enter the course code before saving to your account.' : 'Wait for your saved work to load, then try again.');
+          return;
+        }
+        const uid = authUser.uid;
+        setManualSaveBusy(true);
+        const saved = await waitForCourseSave(courseSaver.current.save());
+        if (authUidRef.current !== uid) return;
+        setManualSaveBusy(false);
+        if (saved && courseSaver.current.isSaved()) triggerToast('Your latest work is saved to your account.');
+        else {
+          setSyncStatus('error');
+          triggerToast('Your latest changes have not been confirmed as saved. Check your connection and use Retry save.');
+        }
+      };
 
       // Return to the desk-reference print layout after printing time logs
       useEffect(() => {
@@ -3190,10 +3439,13 @@
       // Is this person an approved facilitator?
       useEffect(() => {
         if (!fbDb || !authUser || !emailVerified || !authUser.email) { setIsFacilitator(false); setFacilitatorChecked(false); return; }
+        let cancelled = false;
         setFacilitatorChecked(false);
-        fbDb.collection('facilitators').doc(authUser.email.toLowerCase()).get()
-          .then(snap => { setIsFacilitator(snap.exists); setFacilitatorChecked(true); })
-          .catch(() => { setIsFacilitator(false); setFacilitatorChecked(true); });
+        setIsFacilitator(false);
+        fbDb.collection('facilitators').doc(authUser.email.toLowerCase()).get({ source: 'server' })
+          .then(snap => { if (!cancelled) { setIsFacilitator(snap.exists); setFacilitatorChecked(true); } })
+          .catch(() => { if (!cancelled) { setIsFacilitator(false); setFacilitatorChecked(true); } });
+        return () => { cancelled = true; };
       }, [authUser, emailVerified]);
 
       // This teacher's own submission (live, so status changes appear right away)
@@ -3224,19 +3476,33 @@
         return unsub;
       }, [isFacilitator]);
 
-      // Release schedule (readable by everyone, even before sign-in)
+      // Reconnect on account changes or Retry; never hide listener failures.
       useEffect(() => {
         if (!fbDb) return;
+        let cancelled = false;
+        setReleaseReadReady(false);
+        setReleaseError('');
         const unsub = fbDb.collection('settings').doc('course').onSnapshot(
+          { includeMetadataChanges: true },
           snap => {
+            if (cancelled || snap.metadata.hasPendingWrites) return;
             const d = snap.exists ? snap.data() : null;
-            if (d && d.released) { setReleased(d.released); setReleaseLoaded(true); }
-            else { setReleased(null); setReleaseLoaded(false); }
+            setReleased(d && d.released ? d.released : null);
+            setReleaseLoaded(Boolean(d && d.released));
+            if (!snap.metadata.fromCache) {
+              setReleaseReadReady(true);
+              setReleaseError('');
+            }
           },
-          () => {}
+          err => {
+            if (cancelled) return;
+            console.error('Course release schedule could not be loaded:', err);
+            setReleaseReadReady(false);
+            setReleaseError('The saved release schedule could not be loaded. Reload it before changing a switch.');
+          }
         );
-        return unsub;
-      }, []);
+        return () => { cancelled = true; unsub(); };
+      }, [authUser?.uid, releaseAttempt]);
 
       // Live community vote tally (readable by everyone)
       useEffect(() => {
@@ -3272,7 +3538,7 @@
       }, [isFacilitator, currentView]);
 
       // --- PRIVATE ENGAGEMENT TRACKING (facilitator dashboard only) ---
-      const trackingOn = Boolean(fbDb && authUser && emailVerified && !isFacilitator);
+      const trackingOn = Boolean(canSaveWork && !isFacilitator);
       const viewKey = ['1', '2', '3', '4'].includes(currentView) ? `m${currentView}`
         : (currentView === 'welcome' || currentView === 'capstone') ? currentView : null;
 
@@ -3296,13 +3562,13 @@
         fbDb.collection('users').doc(authUser.uid)
           .set({ activity: { lastActive: FV.serverTimestamp(), [viewKey]: pageData } }, { merge: true })
           .catch(() => {});
-      }, [trackingOn, viewKey, moduleStep]);
+      }, [trackingOn, viewKey, moduleStep, authUser?.uid]);
 
       // Count active minutes (tab visible and some activity in the last 2 minutes)
       useEffect(() => {
         if (!trackingOn || !viewKey) return;
         const timer = setInterval(() => {
-          if (document.visibilityState !== 'visible') return;
+          if (!courseSaver.current.canWrite() || authUidRef.current !== authUser.uid || document.visibilityState !== 'visible') return;
           if (Date.now() - lastInteraction.current > 120000) return;
           const FV = firebase.firestore.FieldValue;
           fbDb.collection('users').doc(authUser.uid)
@@ -3310,7 +3576,7 @@
             .catch(() => {});
         }, 60000);
         return () => clearInterval(timer);
-      }, [trackingOn, viewKey]);
+      }, [trackingOn, viewKey, authUser?.uid]);
 
       // --- ACCESSIBILITY: dialogs, page titles, motion, small screens ---
       const anyDialogOpen = Boolean(confirmOpen || selectedSubmission || isPrintModalOpen || selectedUser);
@@ -3394,7 +3660,7 @@
       };
 
       const trackUnwrap = (toolName) => {
-        if (!trackingOn) return;
+        if (!trackingOn || !courseSaver.current.canWrite()) return;
         fbDb.collection('users').doc(authUser.uid)
           .set({ activity: { unwraps: { [toolName]: firebase.firestore.FieldValue.increment(1) } } }, { merge: true })
           .catch(() => {});
@@ -3435,6 +3701,11 @@
           triggerToast('🗳️ Sign in on Start Here to cast your vote in the Tug-of-War!');
           return;
         }
+        if (!canSaveWork) {
+          triggerToast('Enter the course code and wait for your saved work to load before voting.');
+          return;
+        }
+        const votingUid = authUser.uid;
         const key = String(modId);
         const previous = myVotes[key];
         if (previous === chosenSide) return;
@@ -3447,11 +3718,13 @@
           batch.set(fbDb.collection('users').doc(authUser.uid), { votes: { [key]: chosenSide } }, { merge: true });
           batch.update(fbDb.collection('tallies').doc('votes'), tallyUpdate);
           await batch.commit();
+          if (authUidRef.current !== votingUid) return;
           triggerToast(chosenSide === 'this'
             ? '✨ Vote cast for THIS (Pixels)! Garland shifted.'
             : '🎄 Vote cast for THAT (Paper & Tactile)! Garland shifted.');
         } catch (err) {
           console.error(err);
+          if (authUidRef.current !== votingUid) return;
           setMyVotes(prev => ({ ...prev, [key]: previous }));
           triggerToast('Your vote did not count yet. Please try again in a moment.');
         }
@@ -3481,19 +3754,39 @@
       const isReleased = (key) => isFacilitator || !released || released[String(key)] !== false;
 
       const toggleRelease = async (key) => {
-        if (!fbDb || !isFacilitator) return;
-        const current = { '1': true, '2': true, '3': true, '4': true, final: true, ...(released || {}) };
-        const next = { ...current, [key]: current[key] === false };
+        if (!fbDb || !isFacilitator || !releaseReadReady || releaseWriteBusy.current) return;
+        // Save just this switch so another facilitator's switches are preserved.
+        const nextOpen = Boolean(released && released[key] === false);
+        const uid = authUser.uid;
+        const part = key === 'final' ? 'The Final Reflection' : `Module ${key}`;
+        releaseWriteBusy.current = true;
+        setReleaseBusy(key);
         try {
+          await fbAuth.currentUser.getIdToken(true);
+          if (fbAuth.currentUser?.uid !== uid || authUidRef.current !== uid) return;
           await fbDb.collection('settings').doc('course').set({
-            released: next,
+            released: { [key]: nextOpen },
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            updatedBy: (authUser && authUser.email) || ''
+            updatedBy: authUser.email || ''
           }, { merge: true });
-          triggerToast(next[key] ? '🎄 Now open for teachers' : '🎁 Now hidden from teachers');
+          if (authUidRef.current !== uid) return;
+          // Confirm locally as well: a failed listener must not leave a stale switch.
+          setReleased(prev => ({ ...(prev || {}), [key]: nextOpen }));
+          setReleaseLoaded(true);
+          setReleaseReadReady(true);
+          setReleaseError('');
+          triggerToast(nextOpen ? `${part} is now open to teachers.` : `${part} is now hidden from teachers. Click Hidden to reopen.`);
         } catch (err) {
-          console.error(err);
-          triggerToast('That change did not save. Please try again.');
+          console.error('Course release setting failed:', err);
+          if (authUidRef.current !== uid) return;
+          const message = err.code === 'permission-denied'
+            ? 'Firebase denied this change. Check your facilitator email document and the published rules in the tech-the-halls project.'
+            : 'That change did not save. Check your connection and try again.';
+          setReleaseError(message);
+          triggerToast(message);
+        } finally {
+          releaseWriteBusy.current = false;
+          setReleaseBusy(null);
         }
       };
 
@@ -3576,8 +3869,12 @@
           setCurrentView('welcome');
           return;
         }
+        if (!canSaveWork) {
+          failSubmit('Enter the course code and wait for your saved work to load before submitting.');
+          return;
+        }
         if (courseClosed()) {
-          failSubmit(`Submissions closed on ${fmtDate(COURSE_CONFIG.endDate)}. Please contact your facilitator.`);
+          failSubmit(`Submissions closed at the end of ${fmtDate(COURSE_CONFIG.endDate)}. Please contact your facilitator.`);
           return;
         }
         if (!participantInfo.name.trim() || !participantInfo.email.trim() || !participantInfo.picNumber.trim()) {
@@ -3620,7 +3917,7 @@
           district: participantInfo.district.trim() || 'Branch / Calhoun ISD',
           picNumber: participantInfo.picNumber.trim(),
           submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          dateString: new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+          dateString: new Date().toLocaleString('en-US', { timeZone: COURSE_TZ, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }),
           moduleReflections: {
             module1: formatReflectionSummary(notes[1]),
             module2: formatReflectionSummary(notes[2]),
@@ -3822,7 +4119,7 @@
               ))}
             </div>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-y-2">
               
               {/* TOP LEFT: COLLAPSIBLE MENU BUTTON & CUSTOM LOGO */}
               <div className="flex items-center space-x-3">
@@ -3830,8 +4127,9 @@
                   type="button"
                   onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
                   className="p-2.5 rounded-2xl bg-emerald-900/90 hover:bg-emerald-800 text-amber-300 border border-amber-400/40 hover:border-amber-300 transition-all flex items-center space-x-1.5 shadow-md group"
-                  title={sidebarCollapsed ? "Expand Navigation Menu" : "Collapse Navigation Menu"}
-                  aria-label="Toggle navigation menu"
+                  title={sidebarCollapsed ? "Show navigation menu" : "Hide navigation menu"}
+                  aria-label={sidebarCollapsed ? "Show navigation menu" : "Hide navigation menu"}
+                  aria-expanded={!sidebarCollapsed}
                 >
                   <PanelLeft className="w-5 h-5 group-hover:scale-110 transition-transform" />
                   <span className="hidden xl:inline text-xs font-black uppercase tracking-wider text-emerald-100">
@@ -3860,7 +4158,7 @@
               </div>
 
               {/* Header Right Actions */}
-              <div className="flex items-center space-x-3 sm:space-x-5 text-emerald-100">
+              <div className="flex items-center gap-3 sm:gap-5 ml-auto text-emerald-100">
                 <div className="hidden sm:flex bg-emerald-950/80 border border-emerald-700/80 px-3.5 py-1.5 rounded-2xl items-center space-x-3 shadow-inner">
                   <div className="text-right">
                     <div className="text-[0.75rem] uppercase font-black text-amber-300 tracking-wider">SCECH Progress</div>
@@ -3874,31 +4172,61 @@
                   </div>
                 </div>
 
+                {/* Phones: one button that steps through the three sizes */}
+                <button
+                  type="button"
+                  onClick={() => setTextSize(t => (t === 'standard' ? 'large' : t === 'large' ? 'larger' : 'standard'))}
+                  title="Change text size"
+                  className="sm:hidden inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-700 bg-emerald-950/80 text-emerald-100"
+                >
+                  <span aria-hidden="true">Aa</span>
+                  <span className="sr-only">Text size: {textSize === 'standard' ? 'Standard' : textSize === 'large' ? 'Large' : 'Larger'}. Select to change.</span>
+                </button>
+                <div role="group" aria-label="Text size" title="Text size" className="hidden sm:inline-flex items-center rounded-xl border border-emerald-700 bg-emerald-950/80 p-0.5">
+                  {[
+                    { id: 'standard', label: 'Standard text size', cls: 'text-[0.7rem]' },
+                    { id: 'large', label: 'Large text size', cls: 'text-sm' },
+                    { id: 'larger', label: 'Larger text size', cls: 'text-lg' }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTextSize(opt.id)}
+                      aria-pressed={textSize === opt.id}
+                      title={opt.label}
+                      className={`w-8 h-7 rounded-lg font-bold leading-none ${opt.cls} ${textSize === opt.id ? 'bg-amber-300 text-emerald-950' : 'text-emerald-100 hover:bg-emerald-800'}`}
+                    >
+                      <span aria-hidden="true">A</span>
+                      <span className="sr-only">{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+
                 <button
                   type="button"
                   onClick={toggleMotion}
                   aria-pressed={motionOn}
-                  aria-label="Decorative motion"
                   title="Turn the twinkling and moving decorations on or off"
                   className="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-black border border-emerald-700 bg-emerald-950/80 text-emerald-100 hover:bg-emerald-800"
                 >
                   <span aria-hidden="true">✨</span>
-                  <span className="hidden sm:inline ml-1" aria-hidden="true">Motion: {motionOn ? 'On' : 'Off'}</span>
+                  <span className="sr-only sm:not-sr-only sm:ml-1">Motion: {motionOn ? 'On' : 'Off'}</span>
                 </button>
 
                 {FIREBASE_READY && (
                   authUser && emailVerified ? (
                     <div className="flex items-center gap-2 bg-emerald-950/80 border border-emerald-700/80 px-2.5 py-1.5 rounded-xl">
                       <span className="text-[0.8125rem] font-black text-emerald-100 whitespace-nowrap" aria-live="polite">
-                        {syncStatus === 'saving' ? '☁️ Saving…' : syncStatus === 'error' ? '⚠️ Not saved' : '☁️ Saved'}
+                        {accountLoading ? '☁️ Checking / loading…' : !canSync ? '🎟️ Course code needed' : syncStatus === 'error' ? '⚠️ Not saved' : courseSaver.current.isSaved() ? '☁️ Saved' : '☁️ Saving…'}
                       </span>
                       <span className="hidden lg:inline text-[0.8125rem] text-emerald-200 max-w-[10rem] truncate">{authUser.email}</span>
                       <button
                         type="button"
                         onClick={handleSignOut}
+                        disabled={signOutPending}
                         className="text-[0.8125rem] font-black text-amber-300 hover:text-amber-200 underline"
                       >
-                        Sign out
+                        {signOutPending ? 'Signing out…' : 'Sign out'}
                       </button>
                     </div>
                   ) : authUser ? (
@@ -3972,23 +4300,22 @@
                     </div>
                   </div>
 
-                  {/* ANNA'S CORNER: HIGH-VISIBILITY SHOWCASE BOX */}
-                  <div className="bg-gradient-to-br from-amber-950/80 via-emerald-950 to-emerald-900 p-4 rounded-3xl border-2 border-amber-400 shadow-lg shadow-amber-950/30 relative overflow-hidden group">
-                    <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-amber-400/30">
-                      <div className="flex items-center space-x-2 text-amber-300 font-black tracking-wide uppercase text-xs">
-                        <span className="p-1 bg-amber-400 text-emerald-950 rounded-lg shadow-sm">
+                  {/* ANNA'S CORNER: light card so the weekly thought is easy to read */}
+                  <div className="bg-amber-50 p-4 rounded-3xl border border-amber-300 shadow-md">
+                    <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-amber-200">
+                      <div className="flex items-center space-x-2 text-red-800 font-bold tracking-wide uppercase text-xs">
+                        <span className="p-1 bg-red-800 text-amber-50 rounded-lg">
                           <Sparkles className="w-3.5 h-3.5" />
                         </span>
                         <span>Anna's Corner</span>
                       </div>
-                      <span className="text-base drop-shadow">{activeTheme.bakeryIcon}</span>
+                      <span className="text-base" aria-hidden="true">{activeTheme.bakeryIcon}</span>
                     </div>
-                    <p className="text-amber-100 text-xs leading-relaxed font-medium italic relative pl-3 border-l-2 border-amber-400">
-                      "{activeAnnasCorner}"
+                    <p className="text-emerald-950 text-sm leading-relaxed pl-3 border-l-2 border-amber-500">
+                      “{activeAnnasCorner}”
                     </p>
-                    <div className="mt-3 pt-2 border-t border-emerald-800/80 text-[0.75rem] uppercase tracking-wider text-amber-300/80 font-bold flex items-center justify-between">
-                      <span>EdTech Thought of the Week</span>
-                      <span className="text-[0.8125rem]" aria-hidden="true">✨</span>
+                    <div className="mt-3 pt-2 border-t border-amber-200 text-[0.75rem] uppercase tracking-wider text-amber-900 font-semibold">
+                      EdTech Thought of the Week
                     </div>
                   </div>
 
@@ -4097,16 +4424,16 @@
                     href="https://remc12echeckout.myturn.com/library/?defaultPage=true"
                     target="_blank"
                     rel="noreferrer"
-                    className="block bg-emerald-900/60 hover:bg-emerald-800/80 p-4 rounded-2xl border border-emerald-700 hover:border-emerald-500 transition-all text-xs text-emerald-200 leading-relaxed group cursor-pointer"
+                    className="block bg-emerald-900 hover:bg-emerald-800 p-4 rounded-2xl border border-emerald-600 hover:border-amber-300 transition-all leading-relaxed group cursor-pointer"
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center space-x-2 text-sky-300 font-black">
-                        <Gift className="w-4 h-4 text-sky-400" />
+                      <div className="flex items-center space-x-2 text-amber-300 font-bold text-sm">
+                        <Gift className="w-4 h-4" />
                         <span>Free REMC 12E Kits</span>
                       </div>
-                      <ExternalLink className="w-3.5 h-3.5 text-emerald-400 group-hover:text-sky-300" />
+                      <ExternalLink className="w-3.5 h-3.5 text-amber-300" aria-label="Opens in a new tab" />
                     </div>
-                    <p className="text-[0.8125rem] text-emerald-300/90">
+                    <p className="text-sm text-white">
                       Need physical supplies? Borrow free classroom tabletop games, hydroponics, and maker supplies from the REMC 12E Library of Things. Reserve at least 1 week before you need them.
                     </p>
                   </a>
@@ -4117,7 +4444,20 @@
 
             {/* WORKSPACE */}
             <main id="main-content" tabIndex={-1} className="focus:outline-none flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto md:h-[calc(100vh-4.75rem)] bg-slate-100">
-              {needsEnrollment ? (
+              {authUser && canSaveWork && syncStatus === 'error' && (
+                <div role="alert" className="max-w-4xl mx-auto mb-4 bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 text-sm text-slate-900">
+                  <p>Your latest changes have not been confirmed as saved to your account. Keep this page open and try again.</p>
+                  <button type="button" onClick={saveCourseWork} disabled={manualSaveBusy} className="mt-2 underline font-bold text-emerald-900">{manualSaveBusy ? 'Trying…' : 'Retry save'}</button>
+                </div>
+              )}
+              {accountLoading ? (
+                <section className="max-w-lg mx-auto my-8 bg-white border-2 border-slate-200 rounded-3xl p-6" aria-live="polite">
+                  <h2 className="text-lg font-bold">{loadError || enrollmentError ? 'Your work is not ready yet' : 'Loading your course account…'}</h2>
+                  <p className="mt-2 text-sm">{loadError || enrollmentError || 'Checking access and loading your saved work before you make changes.'}</p>
+                  {(loadError || enrollmentError) && <button type="button" className="mt-3 underline font-bold text-emerald-900" onClick={() => { setLoadAttempt(n => n + 1); setEnrollmentAttempt(n => n + 1); }}>Try again</button>}
+                  <button type="button" className="block mt-3 underline text-sm" onClick={handleSignOut} disabled={signOutPending}>Sign out</button>
+                </section>
+              ) : needsEnrollment ? (
                 <EnrollmentGate email={authUser.email || ''} onEnroll={handleEnroll} onSignOut={handleSignOut} />
               ) : (
               <>
@@ -4152,7 +4492,7 @@
                           <div>
                             <h3 className="text-lg font-black text-slate-900">You're signed in</h3>
                             <p className="text-sm text-slate-900 font-medium mt-0.5">
-                              Signed in as <strong>{authUser.email}</strong>. Your reflections, saved tools, and plans save automatically, so you can pick up on any device.
+                              Signed in as <strong>{authUser.email}</strong>. Once your course account is ready, your work saves automatically. Check the save status at the top before leaving.
                             </p>
                           </div>
                         </div>
@@ -4306,7 +4646,7 @@
                                       className="w-full p-3 rounded-xl border-2 border-slate-300 text-sm focus:border-emerald-600 focus:outline-none"
                                     />
                                     {authMode === 'create' && (
-                                      <p className="text-xs text-slate-800 font-medium mt-1">At least 8 characters. We'll email you a link to confirm your address.</p>
+                                      <p className="text-sm text-slate-800 font-medium mt-1">At least 8 characters. We'll email you a link to confirm your address.</p>
                                     )}
                                   </div>
                                   <div className="flex flex-wrap items-center gap-3">
@@ -4341,7 +4681,7 @@
                     </section>
                   ) : (
                     <section className="rounded-2xl p-4 border-2 border-dashed border-amber-400 bg-amber-50">
-                      <p className="text-xs font-bold text-amber-950">
+                      <p className="text-sm font-bold text-amber-950">
                         Setup note: sign-in isn't connected yet, so work saves in this browser only. Paste your Firebase config into the FIREBASE_CONFIG block in index.html to turn on accounts.
                       </p>
                     </section>
@@ -4399,7 +4739,7 @@
                       <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">1</span>
                       <h3 className="text-lg font-black text-slate-900">Choose your grade band</h3>
                     </div>
-                    <p className="text-xs text-slate-800 font-medium mb-4">Tools, prep times, and recipes change to fit your students. You can switch anytime from the bar at the top of each module.</p>
+                    <p className="text-sm text-slate-800 font-medium mb-4">Tools, prep times, and recipes change to fit your students. You can switch anytime from the bar at the top of each module.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {[
                         { id: 'k2', label: 'K–2 Primary', icon: Baby },
@@ -4433,19 +4773,19 @@
                       <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">2</span>
                       <h3 className="text-lg font-black text-slate-900">Work through each module in 3 steps</h3>
                     </div>
-                    <p className="text-xs text-slate-800 font-medium mb-4">Use the step tabs at the top of each module, or the buttons at the bottom of each step.</p>
+                    <p className="text-sm text-slate-800 font-medium mb-4">Use the step tabs at the top of each module, or the buttons at the bottom of each step.</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="rounded-2xl border-2 border-red-200 bg-rose-50 p-4">
                         <div className="flex items-center gap-2 text-red-900 font-black text-sm mb-1.5"><Gift className="w-4 h-4" /><span>Holiday Showdown</span></div>
-                        <p className="text-xs text-slate-900 leading-relaxed font-medium">Read the Big Question, vote in the Garland Tug-of-War, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
+                        <p className="text-sm text-slate-900 leading-relaxed font-medium">Read the Big Question, vote in the Garland Tug-of-War, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
                       </div>
                       <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
                         <div className="flex items-center gap-2 text-amber-900 font-black text-sm mb-1.5"><BookOpen className="w-4 h-4" /><span>Research & Recipes</span></div>
-                        <p className="text-xs text-slate-900 leading-relaxed font-medium">See the research in 60 seconds, then follow a holiday recipe that blends pixels and paper into one ready-to-teach lesson.</p>
+                        <p className="text-sm text-slate-900 leading-relaxed font-medium">See the research in 60 seconds, then follow a holiday recipe that blends pixels and paper into one ready-to-teach lesson.</p>
                       </div>
                       <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4">
                         <div className="flex items-center gap-2 text-emerald-900 font-black text-sm mb-1.5"><CheckCircle2 className="w-4 h-4" /><span>Your Reflection</span></div>
-                        <p className="text-xs text-slate-900 leading-relaxed font-medium">Your SCECH checkpoint. Pick one THIS and one THAT you'll try, write a few sentences about why the blend fits your students, and log your time.</p>
+                        <p className="text-sm text-slate-900 leading-relaxed font-medium">Your SCECH checkpoint. Pick one THIS and one THAT you'll try, write a few sentences about why the blend fits your students, and log your time.</p>
                       </div>
                     </div>
                   </section>
@@ -4456,7 +4796,7 @@
                       <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">3</span>
                       <h3 className="text-lg font-black text-slate-900">Unwrap a gift, then go experiment</h3>
                     </div>
-                    <p className="text-xs text-slate-800 font-medium mb-4">
+                    <p className="text-sm text-slate-800 font-medium mb-4">
                       Each side of the Showdown has two gifts. Gifts in the same spot meet the same need, so start with what your students need, then compare how pixels and paper each do the job. Here's what you'll find inside:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -4472,7 +4812,7 @@
                           <span className="text-xl leading-none" aria-hidden="true">{item.icon}</span>
                           <div>
                             <div className="text-xs font-black text-slate-900">{item.title}</div>
-                            <div className="text-xs text-slate-800 font-medium leading-snug">{item.text}</div>
+                            <div className="text-sm text-slate-800 font-medium leading-snug">{item.text}</div>
                           </div>
                         </div>
                       ))}
@@ -4498,7 +4838,7 @@
                         <span>5E Tags: {show5E ? 'On' : 'Off'}</span>
                       </button>
                     </div>
-                    <p className="text-xs text-slate-800 font-medium leading-relaxed mb-3">
+                    <p className="text-sm text-slate-800 font-medium leading-relaxed mb-3">
                       Gifts and recipe steps carry a small ornament showing where they fit in the 5E Instructional Model. Module 4 explores the model in depth. Not a 5E school? Turn the ornaments off here or at the top of any module.
                     </p>
                     {show5E && (
@@ -4514,8 +4854,8 @@
                       <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">5</span>
                       <h3 className="text-lg font-black text-slate-900">Earn your SCECHs</h3>
                     </div>
-                    <p className="text-xs text-slate-800 font-medium leading-relaxed mb-4">
-                      Earn up to 5 SCECHs: 1 for each module and 1 for the Final Reflection. For each one, finish the activity and log at least 1 hour in its time log. Work in any order, submit whenever you're ready, and resubmit to add more before Jan 8, 2027. Your SCECH count appears in the top bar.
+                    <p className="text-sm text-slate-800 font-medium leading-relaxed mb-4">
+                      Earn up to 5 SCECHs: 1 for each module and 1 for the Final Reflection. For each one, finish the activity and log at least 1 hour in its time log. Work in any order, submit whenever you're ready, and resubmit to add more through Jan 8, 2027 (Michigan time). Your SCECH count appears in the top bar.
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
                       {modulesData.map(mod => (
@@ -4528,7 +4868,7 @@
                           <span className="text-2xl" aria-hidden="true">{isReleased(String(mod.id)) ? mod.theme.bakeryIcon : '🎁'}</span>
                           <div className="flex-1">
                             <div className="text-xs font-black text-slate-900">Module {mod.navTitle}</div>
-                            <div className="text-[0.8125rem] text-slate-800 font-medium leading-snug">{mod.tagline}</div>
+                            <div className="text-sm text-slate-800 font-medium leading-snug">{mod.tagline}</div>
                             {!isReleased(String(mod.id)) && <div className="text-[0.8125rem] font-black text-amber-800 mt-0.5">Unwraps soon</div>}
                           </div>
                           {isReflectionComplete(mod.id) && <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />}
@@ -4551,7 +4891,7 @@
                     </div>
                     <div className="flex items-start gap-2 bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 font-semibold">
                       <Save className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                      <span>{authUser && emailVerified ? 'Your work saves to your account automatically, so you can switch devices anytime. You can still print your notes as a personal copy.' : 'Until you sign in, your work is stored in this browser on this device only. Sign in above to save it to your account and use it on any device.'}</span>
+                      <span>{canSaveWork ? 'Your work saves to your account automatically. Wait for Saved at the top before leaving or switching devices. You can also print your notes as a personal copy.' : 'Until you sign in, your work is stored in this browser on this device only. Sign in above to save it to your account and use it on any device.'}</span>
                     </div>
                   </section>
 
@@ -4716,7 +5056,7 @@
                           <div>
                             <div className="text-[0.8125rem] font-black uppercase tracking-widest text-purple-800">The 5E Lens</div>
                             <h3 className="text-lg font-black text-slate-900">The Model Behind the Ornaments</h3>
-                            <p className="text-xs text-slate-800 font-medium mt-1 leading-relaxed">
+                            <p className="text-sm text-slate-800 font-medium mt-1 leading-relaxed">
                               Every gift in this course has carried a 5E ornament. This week we zoom out: each phase asks a different job of your tools, and both pixels and paper can do every job.
                             </p>
                           </div>
@@ -4725,11 +5065,11 @@
                               <div key={ph} className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-3 flex flex-col items-start gap-1.5">
                                 <span className="text-[0.75rem] font-black text-slate-700">{i + 1}</span>
                                 <PhaseOrnament phase={ph} />
-                                <p className="text-[0.8125rem] text-slate-900 font-medium leading-snug">{PHASE_INFO[ph].desc}</p>
+                                <p className="text-sm text-slate-900 font-medium leading-snug">{PHASE_INFO[ph].desc}</p>
                               </div>
                             ))}
                           </div>
-                          <p className="text-[0.8125rem] text-slate-800 font-semibold bg-amber-50 border border-amber-300 rounded-xl p-2.5">
+                          <p className="text-sm text-slate-800 font-semibold bg-amber-50 border border-amber-300 rounded-xl p-2.5">
                             Not a 5E school? The pixels-or-paper choices work in any lesson design. Turn the ornaments off anytime with the 5E Tags switch at the top of the page.
                           </p>
                         </section>
@@ -4747,7 +5087,7 @@
                                 <span>The Holiday Garland Tug-of-War</span>
                                 <span className="text-[0.75rem] bg-emerald-100 text-emerald-800 font-black uppercase px-2 py-0.5 rounded-full border border-emerald-300">Live Community Vote</span>
                               </h3>
-                              <p className="text-xs text-slate-700">Cast your vote to tug the pine & tinsel garland toward your preferred approach!</p>
+                              <p className="text-sm text-slate-700">Cast your vote to tug the pine & tinsel garland toward your preferred approach!</p>
                             </div>
                           </div>
 
@@ -4865,7 +5205,7 @@
                             </div>
                           </div>
 
-                          <p className="text-[0.8125rem] text-center text-slate-700 italic pt-1">
+                          <p className="text-sm text-center text-slate-700 pt-1">
                             {totalVotes === 0
                               ? 'No votes yet. Cast the first vote and start the tug-of-war!'
                               : thisPercent > thatPercent
@@ -4888,7 +5228,7 @@
                                 {gradeLong}
                               </span>
                             </h3>
-                            <p className="text-xs text-slate-700 font-medium">Every instructional tool has its season. Read each row across to compare THIS and THAT, then unwrap a gift to see its real prep time.</p>
+                            <p className="text-sm text-slate-700 font-medium">Every instructional tool has its season. Read each row across to compare THIS and THAT, then unwrap a gift to see its real prep time.</p>
                           </div>
 
                           <div className="flex items-center space-x-2">
@@ -4947,7 +5287,7 @@
                                     <span className="sm:hidden bg-rose-700 text-white px-1.5 py-0.5 rounded text-[0.75rem]">THIS</span>
                                     <span>{row.thisLabel}</span>
                                   </div>
-                                  <p className="text-slate-900 text-xs leading-relaxed font-medium">{row.thisText}</p>
+                                  <p className="text-slate-900 text-sm leading-relaxed font-medium">{row.thisText}</p>
                                 </div>
                                 <div className="hidden sm:flex items-center justify-center" aria-hidden="true">
                                   <span className="w-8 h-8 rounded-full bg-emerald-950 text-amber-300 text-[0.75rem] font-black flex items-center justify-center ring-2 ring-amber-300">VS</span>
@@ -4957,7 +5297,7 @@
                                     <span className="sm:hidden bg-emerald-800 text-white px-1.5 py-0.5 rounded text-[0.75rem]">THAT</span>
                                     <span>{row.thatLabel}</span>
                                   </div>
-                                  <p className="text-slate-900 text-xs leading-relaxed font-medium">{row.thatText}</p>
+                                  <p className="text-slate-900 text-sm leading-relaxed font-medium">{row.thatText}</p>
                                 </div>
                               </div>
                             ))}
@@ -4979,7 +5319,7 @@
                             ) : (
                             <>
                             {/* GIFT BOX PICKER: matched by need across columns */}
-                            <p className="text-center text-xs font-bold text-slate-900 pt-1">
+                            <p className="text-center text-sm font-bold text-slate-900 pt-1">
                               🎯 Start with what your students need, not the tool. Gifts in the same spot meet the same need, so compare how pixels and paper each do the job.
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -5133,7 +5473,7 @@
                               <h3 className="text-xl font-black text-slate-900">
                                 {activeRecipe?.title || `${activeTheme.bakeryType} Recipe`}
                               </h3>
-                              <p className="text-xs text-slate-700 font-medium">Ready-to-bake lesson blend for your classroom tomorrow</p>
+                              <p className="text-sm text-slate-700 font-medium">Ready-to-bake lesson blend for your classroom tomorrow</p>
                             </div>
                           </div>
 
@@ -5237,7 +5577,7 @@
                           </div>
                           {isReflectionComplete(currentModule.id) && (
                             <span className="text-xs font-bold text-emerald-700 flex items-center bg-emerald-100/70 px-3 py-1 rounded-full border border-emerald-300">
-                              <CheckCircle2 className="w-4 h-4 mr-1 text-emerald-600" /> Reflection Complete & Saved
+                              <CheckCircle2 className="w-4 h-4 mr-1 text-emerald-600" /> Reflection Complete
                             </span>
                           )}
                         </div>
@@ -5254,7 +5594,7 @@
                               <span className="bg-slate-800 text-white w-4 h-4 rounded-full inline-flex items-center justify-center text-[0.75rem]">1</span>
                               <span>The Need I'm Focusing On *</span>
                             </label>
-                            <p className="text-xs text-slate-800 font-medium mb-1.5">Start here: what do your students need? Then choose a pixels tool, a paper strategy, or both that meet it. (* required: the need, at least one tool or strategy, and your reason.)</p>
+                            <p className="text-sm text-slate-800 font-medium mb-1.5">Start here: what do your students need? Then choose a pixels tool, a paper strategy, or both that meet it. (* required: the need, at least one tool or strategy, and your reason.)</p>
                             <select
                               id={`reflect-need-${currentModule.id}`}
                               value={notes[currentModule.id]?.need || ''}
@@ -5401,17 +5741,18 @@
 
                           <div className="flex items-center space-x-3">
                             <button
-                              onClick={() => triggerToast(`Module ${currentModule.id} micro-reflection saved!`)}
+                              onClick={saveCourseWork}
+                              disabled={manualSaveBusy}
                               className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold transition-all shadow flex items-center space-x-1.5"
                             >
                               <Save className="w-3.5 h-3.5" />
-                              <span>Save Reflection</span>
+                              <span>{manualSaveBusy ? 'Saving…' : 'Save Reflection'}</span>
                             </button>
 
                             {currentModule.id < 4 ? (
                               <button
                                 onClick={() => {
-                                  triggerToast(`Module ${currentModule.id} saved! Loading Module ${currentModule.id + 1}`);
+                                  triggerToast(`Opening Module ${currentModule.id + 1}. Check the save status before leaving the site.`);
                                   handleSelectModule(String(currentModule.id + 1));
                                 }}
                                 className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black transition-all shadow flex items-center space-x-1.5"
@@ -5422,7 +5763,7 @@
                             ) : (
                               <button
                                 onClick={() => {
-                                  triggerToast("All 4 modules complete! Opening SCECH Portfolio Capstone.");
+                                  triggerToast("Opening your SCECH Portfolio. Review your completed items and time logs before submitting.");
                                   setCurrentView('capstone');
                                 }}
                                 className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 text-emerald-950 rounded-xl text-xs font-black transition-all shadow flex items-center space-x-1.5"
@@ -5482,7 +5823,7 @@
                       <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                       <div>
                         <h3 className="text-sm font-black text-slate-900">Sign in to submit your portfolio</h3>
-                        <p className="text-xs text-slate-900 font-medium mt-0.5">Your submission is linked to your account so your facilitator can verify it and you can check its status.</p>
+                        <p className="text-sm text-slate-900 font-medium mt-0.5">Your submission is linked to your account so your facilitator can verify it and you can check its status.</p>
                         <button
                           type="button"
                           onClick={() => setCurrentView('welcome')}
@@ -5501,7 +5842,7 @@
                         : 'bg-amber-50 border-amber-400'
                     }`}>
                       <div className="flex items-start gap-4">
-                        <div className={`p-3 rounded-2xl shrink-0 text-white ${mySubmission.status === 'Verified' ? 'bg-emerald-700' : mySubmission.status === 'Needs Revision' ? 'bg-red-700' : 'bg-amber-600'}`}>
+                        <div className={`p-3 rounded-2xl shrink-0 text-white ${mySubmission.status === 'Verified' ? 'bg-emerald-700' : mySubmission.status === 'Needs Revision' ? 'bg-red-700' : 'bg-amber-700'}`}>
                           {mySubmission.status === 'Verified' ? <Award className="w-7 h-7" /> : mySubmission.status === 'Needs Revision' ? <AlertTriangle className="w-7 h-7" /> : <Check className="w-7 h-7 stroke-[3]" />}
                         </div>
                         <div className="flex-1">
@@ -5518,10 +5859,10 @@
                               <strong>Note from your facilitator:</strong> {mySubmission.reviewNote}
                             </p>
                           )}
-                          <p className="text-xs text-slate-800 font-medium mt-2">
+                          <p className="text-sm text-slate-800 font-medium mt-2">
                             {mySubmission.status === 'Verified'
-                              ? `Your facilitator has verified your work. Earned more SCECHs? Resubmit before ${fmtDate(COURSE_CONFIG.endDate)} to add them.`
-                              : `Earned more SCECHs since you submitted? Update your work below and resubmit before ${fmtDate(COURSE_CONFIG.endDate)}.`}
+                              ? `Your facilitator has verified your work. Earned more SCECHs? Resubmit by ${fmtDate(COURSE_CONFIG.endDate)} to add them.`
+                              : `Earned more SCECHs since you submitted? Update your work below and resubmit by ${fmtDate(COURSE_CONFIG.endDate)}.`}
                           </p>
                           <button
                             type="button"
@@ -5543,7 +5884,7 @@
                         <Building2 className="w-5 h-5 mr-2 text-emerald-600" />
                         1. MOECS SCECH Registration Information
                       </h3>
-                      <p className="text-xs text-slate-700 mb-6">
+                      <p className="text-sm text-slate-700 mb-6">
                         Required for reporting your clock hours directly into the Michigan Online Educator Certification System.
                       </p>
 
@@ -5609,7 +5950,7 @@
                             <Award className="w-5 h-5 mr-2 text-emerald-700" />
                             2. Your SCECH Summary
                           </h3>
-                          <p className="text-xs text-slate-800 font-medium mt-0.5 max-w-xl">
+                          <p className="text-sm text-slate-800 font-medium mt-0.5 max-w-xl">
                             Earn 1 SCECH for each module and for the Final Reflection: finish the activity and log at least 1 hour. Work in any order, and submit whenever you're ready.
                           </p>
                         </div>
@@ -5651,7 +5992,7 @@
                         </table>
                       </div>
                       {scechStatus.some(x => x.hours > COURSE_CONFIG.hoursPerItem) && (
-                        <p className="mt-4 text-xs font-bold text-amber-950 bg-amber-50 border border-amber-300 rounded-xl p-3">
+                        <p className="mt-4 text-sm font-bold text-amber-950 bg-amber-50 border border-amber-300 rounded-xl p-3">
                           🎉 Great work! You've logged {fmtHours(hoursLoggedTotal)} hours in all. Please note that {COURSE_CONFIG.hoursPerItem} hour per module counts toward SCECHs, with a {COURSE_CONFIG.maxScech} SCECH maximum for this course.
                         </p>
                       )}
@@ -5665,7 +6006,7 @@
                             <FileText className="w-5 h-5 mr-2 text-emerald-600" />
                             3. Compiled 4-Part Micro-Reflections
                           </h3>
-                          <p className="text-xs text-slate-700">Your structured selections and rationales from each module are assembled here.</p>
+                          <p className="text-sm text-slate-700">Your structured selections and rationales from each module are assembled here.</p>
                         </div>
                         <button
                           type="button"
@@ -5719,7 +6060,7 @@
 
                               <div className="bg-white p-2.5 rounded-xl border border-slate-200 text-xs">
                                 <span className="font-bold text-slate-700 block text-[0.75rem] uppercase mb-0.5">Rationale:</span>
-                                <p className="text-slate-700 italic">{r?.why || 'No rationale recorded yet.'}</p>
+                                <p className="text-slate-700">{r?.why || 'No rationale recorded yet.'}</p>
                               </div>
                             </div>
                           );
@@ -5734,7 +6075,7 @@
                           <Sparkles className="w-5 h-5 mr-2 text-amber-500" />
                           4. Final Reflection: Integration Artifact
                         </h3>
-                        <p className="text-xs text-slate-800 font-medium mt-0.5">
+                        <p className="text-sm text-slate-800 font-medium mt-0.5">
                           Share it as a link (video, written reflection, or slides), or fill in the lesson plan template below.
                         </p>
                         <div className="mt-3">
@@ -5771,7 +6112,7 @@
                       {capstoneData.submissionType !== 'lessonPlan' && (
                         <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200">
                           <label htmlFor="artifact-url" className="block text-xs font-bold text-slate-900">Link to your artifact (video, document, slides, or Canva design)</label>
-                          <p className="text-xs text-slate-800 font-medium">
+                          <p className="text-sm text-slate-800 font-medium">
                             Have a PDF or Word file? Upload it to Google Drive or OneDrive, set sharing to <strong>Anyone with the link can view</strong>, and paste the link here.
                           </p>
                           <input
@@ -5898,10 +6239,10 @@
                           <Sparkles className="w-4 h-4" />
                           <span>Ready to Complete Your SCECHs?</span>
                         </h4>
-                        <p className="text-xs text-emerald-200">
+                        <p className="text-sm text-emerald-200">
                           {courseClosed()
-                            ? `Submissions closed on ${fmtDate(COURSE_CONFIG.endDate)}.`
-                            : `You've earned ${scechTotal} of ${COURSE_CONFIG.maxScech} SCECHs. You can resubmit to add more before ${fmtDate(COURSE_CONFIG.endDate)}.`}
+                            ? `Submissions closed at the end of ${fmtDate(COURSE_CONFIG.endDate)}.`
+                            : `You've earned ${scechTotal} of ${COURSE_CONFIG.maxScech} SCECHs. You can resubmit to add more through ${fmtDate(COURSE_CONFIG.endDate)}.`}
                         </p>
                         {submitError && (
                           <p role="alert" className="mt-2 text-sm font-bold text-amber-200">⚠️ {submitError}</p>
@@ -5933,7 +6274,7 @@
                       <div className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl space-y-4">
                         <h3 id="confirm-title" className="text-xl font-black text-slate-900">A few things aren't finished yet</h3>
                         <p className="text-sm text-slate-900 font-medium">
-                          You can submit now for <strong>{scechTotal} SCECH{scechTotal === 1 ? '' : 's'}</strong> and come back to add more before {fmtDate(COURSE_CONFIG.endDate)}. Here's what's still open:
+                          You can submit now for <strong>{scechTotal} SCECH{scechTotal === 1 ? '' : 's'}</strong> and come back to add more through {fmtDate(COURSE_CONFIG.endDate)}. Here's what's still open:
                         </p>
                         <ul className="space-y-2">
                           {scechStatus.filter(x => !x.earned).map(x => (
@@ -6014,7 +6355,7 @@
                         <span>Facilitator Dashboard</span>
                       </div>
                       <h2 className="text-2xl font-black text-slate-900">REMC 12E SCECH Submissions</h2>
-                      <p className="text-xs text-slate-800 font-medium mt-0.5">
+                      <p className="text-sm text-slate-800 font-medium mt-0.5">
                         Live capstone submissions from educators across Branch and Calhoun ISDs. New submissions appear automatically.
                       </p>
                     </div>
@@ -6073,7 +6414,7 @@
                     <div className="bg-white rounded-3xl p-12 text-center border-2 border-slate-200">
                       <TreePine className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                       <h3 className="text-base font-bold text-slate-800">No submissions yet</h3>
-                      <p className="text-xs text-slate-700 max-w-md mx-auto mt-1">
+                      <p className="text-sm text-slate-700 max-w-md mx-auto mt-1">
                         When teachers submit their capstone, it appears here right away, ready to review and export for MOECS.
                       </p>
                     </div>
@@ -6140,10 +6481,10 @@
                             <div>
                               <span className="text-[0.75rem] uppercase font-black text-emerald-800 tracking-wider">SCECH Review</span>
                               <h3 className="text-xl font-black text-slate-900">{live.participantName}</h3>
-                              <p className="text-xs text-slate-700">
+                              <p className="text-sm text-slate-700">
                                 {live.participantEmail} • {live.district} • PIC: <span className="font-mono font-bold text-slate-900">{live.picNumber}</span>
                               </p>
-                              <p className="text-[0.8125rem] text-slate-700 mt-1">
+                              <p className="text-sm text-slate-700 mt-1">
                                 Submitted {formatWhen(live.submittedAt, live.dateString)} • Code {live.verificationCode}
                               </p>
                               <div className="mt-2"><StatusPill status={live.status} /></div>
@@ -6186,7 +6527,7 @@
                                 </tbody>
                               </table>
                             </div>
-                            <p className="text-[0.8125rem] text-slate-800">
+                            <p className="text-sm text-slate-800">
                               Signed: <strong>{(live.certification && live.certification.signedName) || '—'}</strong> • Course dates logged: {fmtDate(live.courseStartDate) || '—'} to {fmtDate(live.completionDate) || '—'}
                             </p>
                           </div>
@@ -6196,7 +6537,7 @@
                             {[1, 2, 3, 4].map(idx => (
                               <div key={idx} className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                                 <div className="font-bold text-xs text-slate-900 mb-1">Module {idx}:</div>
-                                <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                                <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
                                   {live.moduleReflections?.[`module${idx}`] || 'No response recorded.'}
                                 </p>
                               </div>
@@ -6218,7 +6559,7 @@
                                 <span>{cap.artifactUrl}</span>
                               </a>
                             ) : (
-                              <p className="text-xs text-slate-700">No artifact recorded.</p>
+                              <p className="text-sm text-slate-700">No artifact recorded.</p>
                             )}
                           </div>
 
@@ -6334,7 +6675,7 @@
                           </button>
                         </div>
 
-                        <p className="text-[0.8125rem] text-slate-800 font-semibold">
+                        <p className="text-sm text-slate-800 font-semibold">
                           ✅ SCECH earned • 🟡 In progress • ⬜ Not started. Hours are from their time log; minutes are time active on the site. Click a teacher to see their work.
                         </p>
 
@@ -6396,7 +6737,7 @@
                             <div key={box.title} className="bg-white rounded-2xl p-4 border-2 border-slate-200">
                               <h4 className="text-xs font-black text-slate-900 mb-2">{box.title}</h4>
                               {box.rows.length === 0 ? (
-                                <p className="text-[0.8125rem] text-slate-700">No data yet.</p>
+                                <p className="text-sm text-slate-700">No data yet.</p>
                               ) : (
                                 <ol className="space-y-1">
                                   {box.rows.map(([name, n]) => (
@@ -6411,7 +6752,7 @@
                           ))}
                         </div>
 
-                        <p className="text-[0.8125rem] text-slate-700 font-medium">
+                        <p className="text-sm text-slate-700 font-medium">
                           This view is for you only. None of this engagement data appears in the SCECH roster or the printed time logs.
                         </p>
 
@@ -6422,9 +6763,9 @@
                                 <div>
                                   <span className="text-[0.75rem] uppercase font-black text-emerald-800 tracking-wider">Teacher Progress</span>
                                   <h3 className="text-xl font-black text-slate-900">{sel.name || sel.email}</h3>
-                                  <p className="text-xs text-slate-700">{sel.email}{sel.district ? ` • ${sel.district}` : ''}</p>
-                                  <p className="text-[0.8125rem] text-slate-700 mt-1">
-                                    {sel.scech} of {COURSE_CONFIG.maxScech} SCECHs earned so far • {sel.totalMinutes} minutes active on the site • Last active {sel.lastActive ? sel.lastActive.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'never'}
+                                  <p className="text-sm text-slate-700">{sel.email}{sel.district ? ` • ${sel.district}` : ''}</p>
+                                  <p className="text-sm text-slate-700 mt-1">
+                                    {sel.scech} of {COURSE_CONFIG.maxScech} SCECHs earned so far • {sel.totalMinutes} minutes active on the site • Last active {sel.lastActive ? sel.lastActive.toLocaleDateString('en-US', { timeZone: COURSE_TZ, month: 'short', day: 'numeric' }) : 'never'}
                                   </p>
                                 </div>
                                 <button onClick={() => setSelectedUser(null)} className="p-1.5 rounded-full hover:bg-slate-100" aria-label="Close teacher progress">
@@ -6452,7 +6793,7 @@
                                           <div><strong>THAT:</strong> {r.analog === 'Other' ? r.analogCustom : r.analog || '—'}</div>
                                           <div className="whitespace-pre-wrap"><strong>Why:</strong> {r.why || '—'}</div>
                                         </div>
-                                      ) : <p className="text-xs text-slate-700">No reflection yet.</p>
+                                      ) : <p className="text-sm text-slate-700">No reflection yet.</p>
                                     ) : (
                                       <div className="text-xs text-slate-900 bg-slate-50 rounded-xl p-3">
                                         {sel.raw.capstoneDraft && (sel.raw.capstoneDraft.artifactUrl || sel.raw.capstoneDraft.lessonTitle)
@@ -6491,10 +6832,13 @@
                       <EnrollmentCodeSettings />
                       <div className="bg-white rounded-3xl p-6 border-2 border-slate-200">
                         <h3 className="text-lg font-black text-slate-900">Release Schedule</h3>
-                        <p className="text-xs text-slate-800 font-medium mt-1">
+                        <p className="text-sm text-slate-800 font-medium mt-1">
                           Flip a switch to open or hide each part of the course for teachers. Changes take effect right away for everyone. You always see every module, with a reminder when it's hidden from teachers.
                         </p>
-                        {!releaseLoaded && <p className="text-xs font-bold text-amber-900 mt-2">No schedule saved yet, so everything is currently open. Flip any switch to start your schedule.</p>}
+                        {!releaseReadReady && !releaseError && <p className="text-sm text-slate-800 mt-2" role="status">Checking the saved release schedule…</p>}
+                        {releaseReadReady && !releaseLoaded && <p className="text-sm font-bold text-amber-900 mt-2">No schedule saved yet, so everything is currently open. Flip any switch to start your schedule.</p>}
+                        {releaseError && <p role="alert" className="text-xs font-bold text-red-800 mt-2">{releaseError}</p>}
+                        <button type="button" onClick={() => setReleaseAttempt(n => n + 1)} disabled={releaseBusy !== null} className="mt-2 text-xs underline font-bold text-emerald-900">Reload saved schedule</button>
                       </div>
                       {[...modulesData.map(m => ({ key: String(m.id), label: `Module ${m.navTitle}`, sub: m.tagline })),
                         { key: 'final', label: 'Final Reflection (Capstone)', sub: 'The capstone page, Final Reflection time log, and submission' }
@@ -6505,9 +6849,11 @@
                           sub={row.sub}
                           on={!released || released[row.key] !== false}
                           onToggle={() => toggleRelease(row.key)}
+                          pending={releaseBusy === row.key}
+                          disabled={!releaseReadReady || releaseBusy !== null}
                         />
                       ))}
-                      <p className="text-[0.8125rem] text-slate-700 font-medium">
+                      <p className="text-sm text-slate-700 font-medium">
                         Hiding a module controls what teachers see on the site. It isn't a security lock, since the course text is part of the public page code, so don't put anything confidential in a hidden module.
                       </p>
                     </div>
@@ -6555,7 +6901,7 @@
                     </div>
                     <div>
                       <h3 id="print-modal-title" className="text-lg font-black text-slate-900">Print Desk Reference</h3>
-                      <p className="text-xs text-slate-700">Save as PDF or print a classroom binder sheet</p>
+                      <p className="text-sm text-slate-700">Save as PDF or print a classroom binder sheet</p>
                     </div>
                   </div>
                   <button onClick={() => setIsPrintModalOpen(false)} aria-label="Close print options" className="p-1.5 rounded-full hover:bg-slate-100 text-slate-600 hover:text-slate-700">
@@ -6565,7 +6911,7 @@
 
                 <div className="space-y-4">
                   <div>
-                    <p className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-2">
+                    <p className="block text-sm font-black uppercase tracking-wider text-slate-700 mb-2">
                       1. Which Modules to Include:
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -6595,7 +6941,7 @@
                   </div>
 
                   <div>
-                    <p className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-2">
+                    <p className="block text-sm font-black uppercase tracking-wider text-slate-700 mb-2">
                       2. Tool Card Selection:
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -6679,7 +7025,7 @@
               <div className="flex items-center justify-between">
                 <div>
                   <h1 className="text-2xl font-black text-slate-900">Tech the Halls: This or That!</h1>
-                  <p className="text-xs text-slate-600 font-bold mt-0.5">REMC 12E Professional Learning • Branch ISD | Calhoun ISD</p>
+                  <p className="text-sm text-slate-600 font-bold mt-0.5">REMC 12E Professional Learning • Branch ISD | Calhoun ISD</p>
                 </div>
                 {participantInfo.name && (
                   <div className="text-right text-xs">
@@ -6689,7 +7035,7 @@
                 )}
               </div>
               <div className="text-[0.75rem] text-slate-700 mt-2">
-                Target Grade Band: {activeGrade === 'k2' ? 'K–2 Primary' : activeGrade === 'g38' ? '3–8 Intermediate' : '9–12 & Career Center (CTE)'} • Printed on {new Date().toLocaleDateString()}
+                Target Grade Band: {activeGrade === 'k2' ? 'K–2 Primary' : activeGrade === 'g38' ? '3–8 Intermediate' : '9–12 & Career Center (CTE)'} • Printed on {fmtDate(todayISO())}
               </div>
             </div>
 
@@ -6714,7 +7060,7 @@
                 <div key={mod.id} className="mb-8 page-break-inside-avoid">
                   <div className="bg-slate-100 p-3 rounded-lg border border-slate-300 mb-3">
                     <h2 className="text-base font-black text-slate-900">{mod.theme.bakeryIcon} Module {mod.id}: {mod.title}</h2>
-                    <p className="text-xs text-slate-600 italic mt-0.5">{mod.tagline} ({mod.theme.bakeryType})</p>
+                    <p className="text-sm text-slate-600 mt-0.5">{mod.tagline} ({mod.theme.bakeryType})</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 mb-4">
@@ -6733,10 +7079,10 @@
                                 {favoriteTools.includes(tool.name) && <span className="text-[0.75rem] text-amber-600">⭐ Favorited</span>}
                               </div>
                               <div className="text-[0.75rem] text-slate-600 font-semibold">{tool.need ? `${tool.need} • ` : ''}{tool.slot === 'stuffer' ? 'Stocking stuffer • ' : ''}{tool.badge}{show5E && (tool.phases || []).length > 0 ? ` • 5E: ${tool.phases.join(' & ')}` : ''}</div>
-                              <p className="text-[0.8125rem] text-slate-700 mt-1 leading-snug">{tool.teaser || tool.whatItIs}</p>
-                              {tool.prepTime && <p className="text-[0.8125rem] text-slate-800 mt-1 leading-snug"><strong>Prep ({tool.prepTime}):</strong> {tool.prepDetail}</p>}
-                              {printIncludeTips && tool.inClass && <p className="text-[0.8125rem] text-slate-800 mt-1 leading-snug"><strong>In class:</strong> {tool.inClass}</p>}
-                              {printIncludeTips && tool.tryIt && <p className="text-[0.8125rem] text-slate-800 mt-1 leading-snug"><strong>Try it:</strong> {tool.tryIt}</p>}
+                              <p className="text-sm text-slate-700 mt-1 leading-snug">{tool.teaser || tool.whatItIs}</p>
+                              {tool.prepTime && <p className="text-sm text-slate-800 mt-1 leading-snug"><strong>Prep ({tool.prepTime}):</strong> {tool.prepDetail}</p>}
+                              {printIncludeTips && tool.inClass && <p className="text-sm text-slate-800 mt-1 leading-snug"><strong>In class:</strong> {tool.inClass}</p>}
+                              {printIncludeTips && tool.tryIt && <p className="text-sm text-slate-800 mt-1 leading-snug"><strong>Try it:</strong> {tool.tryIt}</p>}
                             </div>
                           ))
                         )}
@@ -6758,10 +7104,10 @@
                                 {favoriteTools.includes(tool.name) && <span className="text-[0.75rem] text-amber-600">⭐ Favorited</span>}
                               </div>
                               <div className="text-[0.75rem] text-slate-600 font-semibold">{tool.need ? `${tool.need} • ` : ''}{tool.slot === 'stuffer' ? 'Stocking stuffer • ' : ''}{tool.badge}{show5E && (tool.phases || []).length > 0 ? ` • 5E: ${tool.phases.join(' & ')}` : ''}</div>
-                              <p className="text-[0.8125rem] text-slate-700 mt-1 leading-snug">{tool.teaser || tool.whatItIs}</p>
-                              {tool.prepTime && <p className="text-[0.8125rem] text-slate-800 mt-1 leading-snug"><strong>Prep ({tool.prepTime}):</strong> {tool.prepDetail}</p>}
-                              {printIncludeTips && tool.inClass && <p className="text-[0.8125rem] text-slate-800 mt-1 leading-snug"><strong>In class:</strong> {tool.inClass}</p>}
-                              {printIncludeTips && tool.tryIt && <p className="text-[0.8125rem] text-slate-800 mt-1 leading-snug"><strong>Try it:</strong> {tool.tryIt}</p>}
+                              <p className="text-sm text-slate-700 mt-1 leading-snug">{tool.teaser || tool.whatItIs}</p>
+                              {tool.prepTime && <p className="text-sm text-slate-800 mt-1 leading-snug"><strong>Prep ({tool.prepTime}):</strong> {tool.prepDetail}</p>}
+                              {printIncludeTips && tool.inClass && <p className="text-sm text-slate-800 mt-1 leading-snug"><strong>In class:</strong> {tool.inClass}</p>}
+                              {printIncludeTips && tool.tryIt && <p className="text-sm text-slate-800 mt-1 leading-snug"><strong>Try it:</strong> {tool.tryIt}</p>}
                             </div>
                           ))
                         )}
