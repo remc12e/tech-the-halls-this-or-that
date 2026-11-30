@@ -1188,6 +1188,7 @@
           thatShowdownBg: "bg-gradient-to-r from-emerald-800 to-teal-800",
           bakeryIcon: "🍪",
           bakeryType: "Holiday Cookie Bakery",
+          shortName: "Holiday Cookies",
           garlandThis: "from-red-600/90 via-rose-500/80 to-amber-400/80",
           garlandThat: "from-emerald-600/80 via-emerald-800/90 to-teal-950/90",
           navActive: "bg-gradient-to-r from-red-600 to-rose-600 ring-amber-300"
@@ -1480,6 +1481,7 @@
           thatShowdownBg: "bg-gradient-to-r from-indigo-800 to-slate-800",
           bakeryIcon: "🥧",
           bakeryType: "Holiday Pie Shop",
+          shortName: "Bakery Pies",
           garlandThis: "from-sky-500/90 via-blue-500/80 to-cyan-300/80",
           garlandThat: "from-indigo-600/80 via-slate-800/90 to-blue-950/90",
           navActive: "bg-gradient-to-r from-sky-600 to-blue-700 ring-sky-300"
@@ -1780,6 +1782,7 @@
           thatShowdownBg: "bg-gradient-to-r from-stone-800 to-amber-950",
           bakeryIcon: "🥐",
           bakeryType: "Warm Cinnamon Roll & Pastry Bakery",
+          shortName: "Pastry Shop",
           garlandThis: "from-amber-500/90 via-orange-500/80 to-yellow-300/80",
           garlandThat: "from-stone-700/80 via-amber-900/90 to-stone-950/90",
           navActive: "bg-gradient-to-r from-amber-600 to-orange-600 ring-amber-300"
@@ -2093,6 +2096,7 @@
           thatShowdownBg: "bg-gradient-to-r from-teal-800 to-slate-900",
           bakeryIcon: "☕",
           bakeryType: "Holiday Hot Cocoa & Marshmallow Bar",
+          shortName: "Hot Cocoa Bar",
           garlandThis: "from-purple-600/90 via-fuchsia-500/80 to-pink-300/80",
           garlandThat: "from-teal-600/80 via-emerald-900/90 to-purple-950/90",
           navActive: "bg-gradient-to-r from-purple-700 to-fuchsia-700 ring-fuchsia-300"
@@ -3535,7 +3539,7 @@
         ref.get().then(snap => {
           if (!snap.exists) {
             const zeros = {};
-            [1, 2, 3, 4].forEach(n => { zeros[`m${n}_this`] = 0; zeros[`m${n}_that`] = 0; });
+            [1, 2, 3, 4].forEach(n => { zeros[`m${n}_this`] = 0; zeros[`m${n}_that`] = 0; zeros[`m${n}_blend`] = 0; });
             return ref.set(zeros);
           }
         }).catch(err => console.error(err));
@@ -3712,7 +3716,7 @@
           return;
         }
         if (!authUser || !emailVerified) {
-          triggerToast('🗳️ Sign in on Start Here to cast your vote in the Tug-of-War!');
+          triggerToast('🗳️ Sign in on Start Here to vote in the Holiday Garland!');
           return;
         }
         if (!canSaveWork) {
@@ -3725,7 +3729,7 @@
         if (previous === chosenSide) return;
         const FV = firebase.firestore.FieldValue;
         const tallyUpdate = { [`m${key}_${chosenSide}`]: FV.increment(1) };
-        if (previous === 'this' || previous === 'that') tallyUpdate[`m${key}_${previous}`] = FV.increment(-1);
+        if (previous === 'this' || previous === 'that' || previous === 'blend') tallyUpdate[`m${key}_${previous}`] = FV.increment(-1);
         setMyVotes(prev => ({ ...prev, [key]: chosenSide }));
         try {
           const batch = fbDb.batch();
@@ -3734,8 +3738,10 @@
           await batch.commit();
           if (authUidRef.current !== votingUid) return;
           triggerToast(chosenSide === 'this'
-            ? '✨ Vote cast for THIS (Pixels)! Garland shifted.'
-            : '🎄 Vote cast for THAT (Paper & Tactile)! Garland shifted.');
+            ? '✨ Vote saved: start with THIS (pixels).'
+            : chosenSide === 'that'
+              ? '🎄 Vote saved: start with THAT (paper).'
+              : '🎁 Vote saved: blend both.');
         } catch (err) {
           console.error(err);
           if (authUidRef.current !== votingUid) return;
@@ -4054,11 +4060,13 @@
       const activeVoteData = {
         thisCount: Math.max(0, voteTally[`m${voteMod}_this`] || 0),
         thatCount: Math.max(0, voteTally[`m${voteMod}_that`] || 0),
+        blendCount: Math.max(0, voteTally[`m${voteMod}_blend`] || 0),
         userVote: myVotes[String(voteMod)] || null
       };
-      const totalVotes = activeVoteData.thisCount + activeVoteData.thatCount;
-      const thisPercent = totalVotes > 0 ? Math.round((activeVoteData.thisCount / totalVotes) * 100) : 50;
-      const thatPercent = 100 - thisPercent;
+      const totalVotes = activeVoteData.thisCount + activeVoteData.thatCount + activeVoteData.blendCount;
+      const thisPercent = totalVotes > 0 ? Math.round((activeVoteData.thisCount / totalVotes) * 100) : 0;
+      const thatPercent = totalVotes > 0 ? Math.round((activeVoteData.thatCount / totalVotes) * 100) : 0;
+      const blendPercent = totalVotes > 0 ? 100 - thisPercent - thatPercent : 0;
 
       const activeTradeOff = currentModule?.tradeOffs?.[activeGrade] || currentModule?.tradeOffs?.g38 || {};
       const activeRecipe = currentModule?.recipeCards?.[activeGrade] || currentModule?.recipeCards?.g38;
@@ -4731,7 +4739,7 @@
                             <li><strong>Your account:</strong> your email address, and your name if you sign in with Google.</li>
                             <li><strong>SCECH information:</strong> your name, email, district, and Michigan PIC number.</li>
                             <li><strong>Your course work:</strong> reflections, saved tools, plans, time logs, your Final Reflection artifact, and your certification signature.</li>
-                            <li><strong>How you use the course:</strong> which modules and steps you open, minutes active on each part of the site, which tool "gifts" you unwrap, and your Tug-of-War votes.</li>
+                            <li><strong>How you use the course:</strong> which modules and steps you open, minutes active on each part of the site, which tool "gifts" you unwrap, and your Holiday Garland votes.</li>
                           </ul>
                         </div>
                         <div>
@@ -4739,7 +4747,7 @@
                           <ul className="list-disc pl-5 space-y-1 mt-1">
                             <li><strong>Your facilitator</strong> (approved REMC 12E staff) can see your work and usage so they can support you, verify your SCECHs, and improve the course.</li>
                             <li><strong>The REMC 12E SCECH coordinator</strong> receives only your time log and SCECH roster information (name, email, district, PIC, dates, hours, SCECHs earned, and signature) for reporting to the Michigan Department of Education.</li>
-                            <li><strong>Other participants</strong> never see your work. The Tug-of-War shows only vote totals, never names.</li>
+                            <li><strong>Other participants</strong> never see your work. The Holiday Garland shows only vote totals, never names.</li>
                           </ul>
                         </div>
                         <div>
@@ -4802,7 +4810,7 @@
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="rounded-2xl border border-red-200 bg-rose-50 p-4">
                         <div className="flex items-center gap-2 text-red-900 font-bold text-sm mb-1.5"><Gift className="w-4 h-4" /><span>Holiday Showdown</span></div>
-                        <p className="text-sm text-slate-900 leading-relaxed">Read the Big Question, vote in the Garland Tug-of-War, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
+                        <p className="text-sm text-slate-900 leading-relaxed">Read the Big Question, vote in the Holiday Garland, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
                       </div>
                       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
                         <div className="flex items-center gap-2 text-amber-900 font-bold text-sm mb-1.5"><BookOpen className="w-4 h-4" /><span>Research & Recipes</span></div>
@@ -4940,9 +4948,9 @@
                   <section className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 relative">
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
                       <div className="flex items-center space-x-2">
-                        <span className={`${activeTheme.thisBadge} text-white text-sm font-semibold px-3 py-1 rounded-full flex items-center space-x-1.5`}>
+                        <span className={`text-sm font-semibold flex items-center gap-1.5 ${({ 1: 'text-red-700', 2: 'text-sky-800', 3: 'text-amber-800', 4: 'text-purple-800' })[currentModule.id] || 'text-slate-700'}`}>
                           <span aria-hidden="true">{activeTheme.bakeryIcon}</span>
-                          <span>Module {currentModule.id} of 4 · {activeTheme.bakeryType}</span>
+                          <span>Module {currentModule.id} of 4 · {activeTheme.shortName || activeTheme.bakeryType}</span>
                         </span>
                       </div>
 
@@ -5088,145 +5096,89 @@
                         </section>
                       )}
 
-                      {/* EVERGREEN & TINSEL GARLAND TUG-OF-WAR */}
-                      <section className="bg-white rounded-3xl p-6 md:p-7 border border-emerald-700 shadow-sm space-y-5 relative overflow-hidden">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <div className="flex items-center space-x-2.5">
-                            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-white flex items-center justify-center font-bold shadow border border-emerald-600">
+                      {/* HOLIDAY GARLAND: community vote on where to start (THIS, THAT, or a blend) */}
+                      <section className="bg-white rounded-3xl p-6 md:p-7 border border-emerald-700 space-y-5" aria-labelledby="garland-title">
+                        <div className="flex items-start justify-between flex-wrap gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <div className="w-10 h-10 rounded-2xl bg-emerald-900 text-white flex items-center justify-center shrink-0">
                               <span className="animate-tree-grow text-lg" aria-hidden="true">🎄</span>
                             </div>
                             <div>
-                              <h3 className="text-base font-bold text-slate-900 flex items-center space-x-1.5">
-                                <span>The Holiday Garland Tug-of-War</span>
-                                <span className="text-sm text-emerald-800 font-semibold">Live community vote</span>
+                              <h3 id="garland-title" className="text-base font-bold text-slate-900">
+                                The Holiday Garland: Where would you start?
                               </h3>
-                              <p className="text-sm text-slate-700">Cast your vote to tug the pine & tinsel garland toward your preferred approach!</p>
+                              <p className="text-sm text-slate-700">For tomorrow's lesson, would you open with pixels, paper, or a blend? Vote and see how other teachers would begin.</p>
                             </div>
                           </div>
-
-                          <div className="text-sm font-bold text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-                            Total Educator Votes: <span className="font-bold text-emerald-800">{totalVotes}</span>
+                          <div className="text-sm text-slate-700">
+                            <span className="font-bold text-emerald-800">{totalVotes}</span> {totalVotes === 1 ? 'teacher has' : 'teachers have'} voted
                           </div>
                         </div>
 
-                        {/* Interactive Vote Buttons */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <button
-                            type="button"
-                            onClick={() => handleTinselVote(currentModule.id, 'this')}
-                            aria-pressed={activeVoteData.userVote === 'this'}
-                            className={`p-4 rounded-2xl border text-left transition-all relative overflow-hidden group ${
-                              activeVoteData.userVote === 'this'
-                                ? `${activeTheme.showdownBg} text-white border-red-700 shadow-md ring-2 ring-amber-300 scale-[1.01]`
-                                : 'bg-rose-50/70 hover:bg-rose-100/90 text-rose-950 border-rose-300 hover:border-red-500 shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between mb-1.5">
-                              <span className={`text-[0.75rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center space-x-1 ${
-                                activeVoteData.userVote === 'this' ? 'bg-white/20 text-white' : 'bg-red-200 text-red-900'
-                              }`}>
-                                <span className="animate-twinkle text-amber-300" aria-hidden="true">✨</span>
-                                <span>Team Tinsel: High-Tech</span>
-                                <span className="animate-twinkle-alt text-yellow-300" aria-hidden="true">⭐</span>
-                              </span>
-                              {activeVoteData.userVote === 'this' && (
-                                <span className="text-sm font-bold bg-white text-red-700 px-2.5 py-0.5 rounded-full shadow-sm flex items-center space-x-1">
-                                  <Check className="w-3 h-3 stroke-[3]" />
-                                  <span>My Choice</span>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-sm font-bold flex items-center space-x-1.5">
-                              <span>🎁 Unwrap THIS (Pixels)</span>
-                              <span className="animate-twinkle text-amber-400" aria-hidden="true">✨</span>
-                            </div>
-                            <p className={`text-sm mt-1 ${activeVoteData.userVote === 'this' ? 'text-red-100' : 'text-slate-600'}`}>
-                              Pick for audio scaffolds, adaptive leveling, and dynamic engagement.
-                            </p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleTinselVote(currentModule.id, 'that')}
-                            aria-pressed={activeVoteData.userVote === 'that'}
-                            className={`p-4 rounded-2xl border text-left transition-all relative overflow-hidden group ${
-                              activeVoteData.userVote === 'that'
-                                ? 'bg-gradient-to-r from-emerald-800 to-teal-900 text-white border-emerald-900 shadow-md ring-2 ring-amber-300 scale-[1.01]'
-                                : 'bg-emerald-50/70 hover:bg-emerald-100/90 text-emerald-950 border-emerald-300 hover:border-emerald-600 shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between mb-1.5">
-                              <span className={`text-[0.75rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center space-x-1 ${
-                                activeVoteData.userVote === 'that' ? 'bg-white/20 text-white' : 'bg-emerald-200 text-emerald-900'
-                              }`}>
-                                <span className="animate-tree-grow text-sm" aria-hidden="true">🎄</span>
-                                <span>Team Evergreen: Analog</span>
-                              </span>
-                              {activeVoteData.userVote === 'that' && (
-                                <span className="text-sm font-bold bg-white text-emerald-800 px-2.5 py-0.5 rounded-full shadow-sm flex items-center space-x-1">
-                                  <Check className="w-3 h-3 stroke-[3]" />
-                                  <span>My Choice</span>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-sm font-bold flex items-center space-x-1.5">
-                              <span className="animate-tree-grow mr-0.5" aria-hidden="true">🎄</span>
-                              <span>Unwrap THAT (Paper & Tactile)</span>
-                            </div>
-                            <p className={`text-sm mt-1 ${activeVoteData.userVote === 'that' ? 'text-emerald-100' : 'text-slate-600'}`}>
-                              Pick for zero distractions, tactile fine-motor encoding, and deep focus.
-                            </p>
-                          </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Where would you start?">
+                          {[
+                            { id: 'this', icon: '✨', label: 'Start with THIS', sub: 'Open with the digital tool.', on: 'bg-red-700 border-red-800 text-white', off: 'bg-rose-50 border-rose-300 text-rose-950 hover:border-red-600' },
+                            { id: 'blend', icon: '🎁', label: 'Blend both', sub: 'Use pixels and paper in the same lesson.', on: 'bg-amber-400 border-amber-600 text-slate-950', off: 'bg-amber-50 border-amber-300 text-amber-950 hover:border-amber-600' },
+                            { id: 'that', icon: '🎄', label: 'Start with THAT', sub: 'Open with the hands-on strategy.', on: 'bg-emerald-800 border-emerald-900 text-white', off: 'bg-emerald-50 border-emerald-300 text-emerald-950 hover:border-emerald-700' }
+                          ].map(opt => {
+                            const mine = activeVoteData.userVote === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleTinselVote(currentModule.id, opt.id)}
+                                aria-pressed={mine}
+                                className={`p-4 rounded-2xl border-2 text-left transition-colors ${mine ? opt.on : opt.off}`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-base font-bold flex items-center gap-1.5">
+                                    <span aria-hidden="true">{opt.icon}</span>
+                                    <span>{opt.label}</span>
+                                  </span>
+                                  {mine && (
+                                    <span className="text-sm font-semibold flex items-center gap-1">
+                                      <Check className="w-4 h-4 stroke-[3]" />
+                                      <span>My vote</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-sm mt-1">{opt.sub}</p>
+                              </button>
+                            );
+                          })}
                         </div>
 
-                        {/* PINE GARLAND SLIDER */}
-                        <div className="space-y-2 pt-2">
-                          <div className="flex items-center justify-between text-sm font-bold">
-                            <span className="text-red-700 flex items-center space-x-1">
-                              <span className="animate-twinkle text-amber-500" aria-hidden="true">✨</span>
-                              <span>THIS (Pixels): {thisPercent}%</span>
-                            </span>
-                            <span className="text-emerald-800 flex items-center space-x-1">
-                              <span>THAT (Paper & Analog): {thatPercent}%</span>
-                              <span className="animate-tree-grow" aria-hidden="true">🎄</span>
-                            </span>
+                        {/* Garland results: one strand, three colors, in the same order as the buttons */}
+                        <div className="space-y-2">
+                          <div
+                            role="img"
+                            aria-label={totalVotes === 0 ? 'No votes yet' : `Results: ${thisPercent}% start with THIS, ${blendPercent}% blend both, ${thatPercent}% start with THAT`}
+                            className="h-5 w-full rounded-full overflow-hidden flex bg-slate-200 border border-slate-300"
+                          >
+                            {totalVotes > 0 && (
+                              <>
+                                <div className="h-full bg-red-700 transition-all duration-700" style={{ width: `${thisPercent}%` }} />
+                                <div className="h-full bg-amber-400 transition-all duration-700" style={{ width: `${blendPercent}%` }} />
+                                <div className="h-full bg-emerald-800 transition-all duration-700" style={{ width: `${thatPercent}%` }} />
+                              </>
+                            )}
                           </div>
-
-                          <div role="img" aria-label={totalVotes === 0 ? "No votes yet" : `Votes: ${thisPercent}% for THIS, ${thatPercent}% for THAT`} className="relative h-7 w-full garland-pattern rounded-full p-1 shadow-inner border border-emerald-900 flex items-center overflow-hidden animate-garland-shimmer">
-                            <div 
-                              className={`h-full bg-gradient-to-r ${activeTheme.garlandThis} rounded-l-full transition-all duration-700 flex items-center justify-start pl-3 space-x-1`}
-                              style={{ width: `${thisPercent}%` }}
-                            >
-                              <span className="animate-twinkle text-white text-sm" aria-hidden="true">✨</span>
-                              <span className="text-[0.75rem] font-bold text-white drop-shadow hidden sm:inline">TINSEL</span>
-                              <span className="animate-twinkle-alt text-amber-200 text-[0.75rem]" aria-hidden="true">⭐</span>
-                            </div>
-
-                            <div 
-                              className={`h-full bg-gradient-to-r ${activeTheme.garlandThat} rounded-r-full transition-all duration-700 flex items-center justify-end pr-3 space-x-1`}
-                              style={{ width: `${thatPercent}%` }}
-                            >
-                              <span className="text-[0.75rem] font-bold text-white drop-shadow hidden sm:inline">EVERGREEN</span>
-                              <span className="animate-tree-grow text-sm" aria-hidden="true">🎄</span>
-                            </div>
-
-                            <div 
-                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 bg-amber-400 border border-white rounded-full shadow-md flex items-center justify-center transition-all duration-700 text-sm z-10"
-                              style={{ left: `${thisPercent}%` }}
-                            >
-                              <span className="animate-tree-grow" aria-hidden="true">🎄</span>
-                            </div>
+                          <div className="grid grid-cols-3 text-sm font-semibold">
+                            <span className="text-red-800">✨ THIS {totalVotes ? `${thisPercent}%` : '—'}</span>
+                            <span className="text-amber-900 text-center">🎁 Blend {totalVotes ? `${blendPercent}%` : '—'}</span>
+                            <span className="text-emerald-800 text-right">THAT {totalVotes ? `${thatPercent}%` : '—'} 🎄</span>
                           </div>
-
                           <p className="text-sm text-center text-slate-700 pt-1">
-                            {totalVotes === 0
-                              ? 'No votes yet. Cast the first vote and start the tug-of-war!'
-                              : thisPercent > thatPercent
-                                ? `Teachers are pulling the garland toward Team Tinsel (Pixels) for fast scaffolding!`
-                                : thisPercent < thatPercent
-                                  ? `Teachers are pulling the garland toward Team Evergreen (Analog) for tactile focus!`
-                                  : `It's a perfect tie! Your vote could tip the garland.`
-                            }
+                            {(() => {
+                              if (totalVotes === 0) return 'No votes yet. Be the first to hang an ornament on the garland!';
+                              const ranked = [
+                                ['this', activeVoteData.thisCount, 'starting with THIS'],
+                                ['blend', activeVoteData.blendCount, 'blending both'],
+                                ['that', activeVoteData.thatCount, 'starting with THAT']
+                              ].sort((x, y) => y[1] - x[1]);
+                              if (ranked[0][1] === ranked[1][1]) return "It's close! Teachers are split on where to start, and every choice can work.";
+                              return `Most teachers so far would begin by ${ranked[0][2]}. There's no wrong answer: it depends on your students and your goal.`;
+                            })()}
                           </p>
                         </div>
                       </section>
