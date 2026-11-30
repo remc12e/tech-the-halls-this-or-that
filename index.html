@@ -4045,6 +4045,11 @@
         ? currentModule.annasCorner
         : (ANNAS_CORNER_PAGES[currentView] || ANNAS_CORNER_PAGES.welcome);
 
+      const moduleName = (id) => {
+        const m = modulesData.find(x => x.id === Number(id));
+        return `Module ${id} – ${String(m ? m.navTitle : '').replace(/^\d+\.\s*/, '')}`;
+      };
+
       const voteMod = currentModule?.id || 1;
       const activeVoteData = {
         thisCount: Math.max(0, voteTally[`m${voteMod}_this`] || 0),
@@ -5797,35 +5802,35 @@
               {currentView === 'capstone' && isReleased('final') && (
                 <div className="max-w-4xl mx-auto space-y-8 pb-12">
                   {isFacilitator && released && released.final === false && (
-                    <div className="bg-amber-100 border-2 border-amber-400 rounded-2xl p-3 text-xs font-black text-amber-950">
+                    <div className="bg-amber-100 border border-amber-400 rounded-2xl p-3 text-sm font-bold text-amber-950">
                       👁️ Facilitator preview: the Final Reflection is hidden from teachers. Open it in Facilitator › Course Settings.
                     </div>
                   )}
-                  <section className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 text-white rounded-3xl p-6 md:p-8 shadow-xl border-4 border-amber-400 relative">
+                  <section className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 text-white rounded-3xl p-6 md:p-8 shadow-md border border-amber-400/60 relative">
                     <div className="flex items-center space-x-3 mb-2">
-                      <div className="bg-amber-400 text-emerald-950 p-3 rounded-2xl font-black shadow-md">
+                      <div className="bg-amber-400 text-emerald-950 p-3 rounded-2xl">
                         <Award className="w-7 h-7" />
                       </div>
                       <div>
-                        <span className="text-xs font-black uppercase tracking-widest text-amber-300">REMC 12E Verification</span>
-                        <h2 className="text-2xl md:text-3xl font-black">SCECH Portfolio Turn-In</h2>
+                        <span className="text-sm font-semibold uppercase tracking-wider text-amber-300">REMC 12E Professional Learning</span>
+                        <h2 className="text-2xl md:text-3xl font-bold">Final Reflection & SCECH Portfolio</h2>
                       </div>
                     </div>
-                    <p className="text-emerald-100 text-sm md:text-base leading-relaxed max-w-2xl mt-2 font-light">
+                    <p className="text-emerald-100 text-sm md:text-base leading-relaxed max-w-2xl mt-2">
                       To receive official state clock hours, complete your Michigan MOECS registration info, review your notes from each module, and submit your Final Reflection.
                     </p>
                   </section>
 
                   {FIREBASE_READY && !(authUser && emailVerified) && (
-                    <section className="bg-amber-50 border-2 border-amber-400 rounded-3xl p-5 flex items-start gap-3">
+                    <section className="bg-amber-50 border border-amber-400 rounded-3xl p-5 flex items-start gap-3">
                       <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                       <div>
-                        <h3 className="text-sm font-black text-slate-900">Sign in to submit your portfolio</h3>
-                        <p className="text-sm text-slate-900 font-medium mt-0.5">Your submission is linked to your account so your facilitator can verify it and you can check its status.</p>
+                        <h3 className="text-sm font-bold text-slate-900">Sign in to submit your portfolio</h3>
+                        <p className="text-sm text-slate-900 mt-0.5">Your submission is linked to your account so your facilitator can verify it and you can check its status.</p>
                         <button
                           type="button"
                           onClick={() => setCurrentView('welcome')}
-                          className="mt-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-black"
+                          className="mt-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold"
                         >
                           Go to sign in
                         </button>
@@ -5844,12 +5849,12 @@
                           {mySubmission.status === 'Verified' ? <Award className="w-7 h-7" /> : mySubmission.status === 'Needs Revision' ? <AlertTriangle className="w-7 h-7" /> : <Check className="w-7 h-7 stroke-[3]" />}
                         </div>
                         <div className="flex-1">
-                          <h3 className="text-xl font-black text-slate-900">
+                          <h3 className="text-xl font-bold text-slate-900">
                             {mySubmission.status === 'Verified' ? 'Verified! Your SCECHs are on their way.'
                               : mySubmission.status === 'Needs Revision' ? 'Your facilitator asked for a revision'
                               : 'Submitted! Your portfolio is awaiting review.'}
                           </h3>
-                          <p className="text-sm text-slate-900 font-medium mt-1">
+                          <p className="text-sm text-slate-900 mt-1">
                             Submitted for <strong>{mySubmission.scechTotal || 0} SCECH{mySubmission.scechTotal === 1 ? '' : 's'}</strong> on {formatWhen(mySubmission.submittedAt, mySubmission.dateString)} • Verification code <strong className="font-mono">{mySubmission.verificationCode}</strong>
                           </p>
                           {mySubmission.reviewNote && (
@@ -5857,7 +5862,7 @@
                               <strong>Note from your facilitator:</strong> {mySubmission.reviewNote}
                             </p>
                           )}
-                          <p className="text-sm text-slate-800 font-medium mt-2">
+                          <p className="text-sm text-slate-800 mt-2">
                             {mySubmission.status === 'Verified'
                               ? `Your facilitator has verified your work. Earned more SCECHs? Resubmit by ${fmtDate(COURSE_CONFIG.endDate)} to add them.`
                               : `Earned more SCECHs since you submitted? Update your work below and resubmit by ${fmtDate(COURSE_CONFIG.endDate)}.`}
@@ -5865,7 +5870,7 @@
                           <button
                             type="button"
                             onClick={() => { setPrintScope('all-modules'); setIsPrintModalOpen(true); }}
-                            className="mt-3 px-4 py-2 bg-white border-2 border-emerald-800 text-emerald-900 hover:bg-emerald-50 rounded-xl text-xs font-black inline-flex items-center gap-1.5"
+                            className="mt-3 px-4 py-2 bg-white border border-emerald-800 text-emerald-900 hover:bg-emerald-50 rounded-xl text-sm font-bold inline-flex items-center gap-1.5"
                           >
                             <Printer className="w-4 h-4" />
                             <span>Print a personal copy</span>
@@ -5877,10 +5882,10 @@
 
                   <form onSubmit={handleSubmitPortfolio} className="space-y-8">
                     {/* Demographics */}
-                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border-2 border-slate-200">
-                      <h3 className="text-lg font-black text-slate-900 mb-1 flex items-center">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
+                      <h3 className="text-lg font-bold text-slate-900 mb-1 flex items-center">
                         <Building2 className="w-5 h-5 mr-2 text-emerald-600" />
-                        1. MOECS SCECH Registration Information
+                        1. Your MOECS registration information
                       </h3>
                       <p className="text-sm text-slate-700 mb-6">
                         Required for reporting your clock hours directly into the Michigan Online Educator Certification System.
@@ -5888,7 +5893,7 @@
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label htmlFor="reg-name" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Full Name *</label>
+                          <label htmlFor="reg-name" className="block text-sm font-semibold text-slate-800 mb-1.5">Full name *</label>
                           <input
                             id="reg-name"
                             type="text"
@@ -5901,7 +5906,7 @@
                         </div>
 
                         <div>
-                          <label htmlFor="reg-email" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">School Email *</label>
+                          <label htmlFor="reg-email" className="block text-sm font-semibold text-slate-800 mb-1.5">School email *</label>
                           <input
                             id="reg-email"
                             type="email"
@@ -5914,7 +5919,7 @@
                         </div>
 
                         <div>
-                          <label htmlFor="reg-district" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">School District / Center</label>
+                          <label htmlFor="reg-district" className="block text-sm font-semibold text-slate-800 mb-1.5">School district or center</label>
                           <input
                             id="reg-district"
                             type="text"
@@ -5926,7 +5931,7 @@
                         </div>
 
                         <div>
-                          <label htmlFor="reg-pic" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Michigan PIC Number *</label>
+                          <label htmlFor="reg-pic" className="block text-sm font-semibold text-slate-800 mb-1.5">Michigan PIC number *</label>
                           <input
                             id="reg-pic"
                             type="text"
@@ -5941,29 +5946,29 @@
                     </div>
 
                     {/* SCECH Summary */}
-                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border-2 border-emerald-700">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 border border-emerald-600">
                       <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
                         <div>
-                          <h3 className="text-lg font-black text-slate-900 flex items-center">
+                          <h3 className="text-lg font-bold text-slate-900 flex items-center">
                             <Award className="w-5 h-5 mr-2 text-emerald-700" />
-                            2. Your SCECH Summary
+                            2. Your SCECH summary
                           </h3>
-                          <p className="text-sm text-slate-800 font-medium mt-0.5 max-w-xl">
+                          <p className="text-sm text-slate-800 mt-0.5 max-w-xl">
                             Earn 1 SCECH for each module and for the Final Reflection: finish the activity and log at least 1 hour. Work in any order, and submit whenever you're ready.
                           </p>
                         </div>
                         <div className="text-right">
-                          <div className="text-3xl font-black text-emerald-800">{scechTotal}</div>
-                          <div className="text-[0.8125rem] font-black text-slate-900">of {COURSE_CONFIG.maxScech} SCECHs earned</div>
+                          <div className="text-3xl font-bold text-emerald-800">{scechTotal}</div>
+                          <div className="text-sm font-bold text-slate-900">of {COURSE_CONFIG.maxScech} SCECHs earned</div>
                         </div>
                       </div>
                       <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left">
-                          <thead className="text-[0.75rem] uppercase tracking-wider text-slate-700 border-b border-slate-200">
+                        <table className="w-full text-sm text-left">
+                          <thead className="text-sm text-slate-700 border-b border-slate-200">
                             <tr>
                               <th className="py-2 pr-3">Part</th>
                               <th className="py-2 pr-3">Activity</th>
-                              <th className="py-2 pr-3">Time Logged</th>
+                              <th className="py-2 pr-3">Time logged</th>
                               <th className="py-2">SCECH</th>
                             </tr>
                           </thead>
@@ -5977,13 +5982,13 @@
                                       onClick={() => { handleSelectModule(String(it.modId)); setModuleStep(2); }}
                                       className="underline text-emerald-900 hover:text-emerald-700 text-left"
                                     >
-                                      {it.label}
+                                      {moduleName(it.modId)}
                                     </button>
-                                  ) : it.label}
+                                  ) : (it.modId ? moduleName(it.modId) : 'Final Reflection')}
                                 </td>
                                 <td className="py-2.5 pr-3">{it.done ? '✓ Done' : 'Not yet'}</td>
                                 <td className="py-2.5 pr-3">{fmtHours(it.hours)} of {COURSE_CONFIG.hoursPerItem} hr</td>
-                                <td className="py-2.5 font-black">{it.earned ? <span className="text-emerald-800">✅ Earned</span> : <span className="text-slate-700">Not yet</span>}</td>
+                                <td className="py-2.5 font-bold">{it.earned ? <span className="text-emerald-800">✅ Earned</span> : <span className="text-slate-700">Not yet</span>}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -5997,14 +6002,14 @@
                     </div>
 
                     {/* Compiled Notes */}
-                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border-2 border-slate-200">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
                       <div className="flex items-center justify-between mb-4">
                         <div>
-                          <h3 className="text-lg font-black text-slate-900 flex items-center">
+                          <h3 className="text-lg font-bold text-slate-900 flex items-center">
                             <FileText className="w-5 h-5 mr-2 text-emerald-600" />
-                            3. Compiled 4-Part Micro-Reflections
+                            3. Your module reflections
                           </h3>
-                          <p className="text-sm text-slate-700">Your structured selections and rationales from each module are assembled here.</p>
+                          <p className="text-sm text-slate-700">Your choices and reasons from each module, gathered in one place.</p>
                         </div>
                         <button
                           type="button"
@@ -6012,7 +6017,7 @@
                             setPrintScope('all-modules');
                             setIsPrintModalOpen(true);
                           }}
-                          className="text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-3 py-1.5 rounded-full border border-emerald-300 flex items-center space-x-1"
+                          className="text-sm font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-3 py-1.5 rounded-full border border-emerald-300 flex items-center space-x-1"
                         >
                           <Printer className="w-3.5 h-3.5" />
                           <span>Print All Notes</span>
@@ -6022,43 +6027,64 @@
                       <div className="space-y-4">
                         {modulesData.map(mod => {
                           const r = notes[mod.id];
-                          const dVal = r?.digital === 'Other' ? (r?.digitalCustom || 'Custom') : (r?.digital || 'Not selected');
-                          const aVal = r?.analog === 'Other' ? (r?.analogCustom || 'Custom') : (r?.analog || 'Not selected');
+                          const needVal = r?.need === 'Other' ? (r?.needCustom || 'Custom') : (r?.need || '');
+                          const dVal = r?.digital === 'Other' ? (r?.digitalCustom || 'Custom') : (r?.digital || '');
+                          const aVal = r?.analog === 'Other' ? (r?.analogCustom || 'Custom') : (r?.analog || '');
+                          const whyVal = typeof r === 'string' ? r : (r?.why || '');
+                          const started = Boolean(needVal || dVal || aVal || whyVal.trim());
+                          const done = isReflectionComplete(mod.id);
+                          const editBtn = (
+                            <button
+                              type="button"
+                              onClick={() => { handleSelectModule(String(mod.id)); setModuleStep(2); }}
+                              className="text-sm text-emerald-800 underline hover:text-emerald-950 font-semibold shrink-0"
+                            >
+                              {started ? 'Edit reflection' : 'Start reflection'}
+                            </button>
+                          );
+
+                          if (!started) {
+                            return (
+                              <div key={mod.id} className="px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+                                <span className="text-sm text-slate-900 flex items-center gap-1.5">
+                                  <span aria-hidden="true">{mod.theme.bakeryIcon}</span>
+                                  <span className="font-semibold">{moduleName(mod.id)}</span>
+                                  <span className="text-slate-700">· Not started yet</span>
+                                </span>
+                                {isReleased(String(mod.id)) ? editBtn : <span className="text-sm text-slate-700">Unwraps soon</span>}
+                              </div>
+                            );
+                          }
 
                           return (
-                            <div key={mod.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-black text-slate-900 flex items-center space-x-1.5">
-                                  <span>{mod.theme.bakeryIcon}</span>
-                                  <span>Module {mod.id}: {mod.navTitle}</span>
+                            <div key={mod.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
+                              <div className="flex items-center justify-between gap-3 flex-wrap">
+                                <span className="text-slate-900 flex items-center gap-1.5">
+                                  <span aria-hidden="true">{mod.theme.bakeryIcon}</span>
+                                  <span className="font-semibold">{moduleName(mod.id)}</span>
+                                  {done
+                                    ? <span className="text-emerald-800">· Complete</span>
+                                    : <span className="text-amber-900">· In progress</span>}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSelectModule(String(mod.id))}
-                                  className="text-[0.8125rem] text-red-600 hover:underline font-bold"
-                                >
-                                  Edit in Walkthrough
-                                </button>
+                                {editBtn}
                               </div>
-
-                              <div className="bg-white p-2.5 rounded-xl border border-slate-300 text-xs">
-                                <span className="font-bold text-slate-900 block text-[0.75rem] uppercase">🎯 Need:</span>
-                                <span className="text-slate-800 font-medium">{r?.need === 'Other' ? (r?.needCustom || 'Custom') : (r?.need || 'Not selected')}</span>
+                              <div className="bg-white p-3 rounded-xl border border-slate-200">
+                                <span className="font-semibold text-slate-900 block">Need</span>
+                                <span className="text-slate-800">{needVal || 'Not selected'}</span>
                               </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                <div className="bg-white p-2.5 rounded-xl border border-emerald-200">
-                                  <span className="font-bold text-emerald-800 block text-[0.75rem] uppercase">THIS (Pixels):</span>
-                                  <span className="text-slate-800 font-medium">{dVal}</span>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div className="bg-white p-3 rounded-xl border border-emerald-200">
+                                  <span className="font-semibold text-emerald-800 block">THIS (pixels)</span>
+                                  <span className="text-slate-800">{dVal || 'Not selected'}</span>
                                 </div>
-                                <div className="bg-white p-2.5 rounded-xl border border-red-200">
-                                  <span className="font-bold text-red-800 block text-[0.75rem] uppercase">THAT (Paper):</span>
-                                  <span className="text-slate-800 font-medium">{aVal}</span>
+                                <div className="bg-white p-3 rounded-xl border border-red-200">
+                                  <span className="font-semibold text-red-800 block">THAT (paper)</span>
+                                  <span className="text-slate-800">{aVal || 'Not selected'}</span>
                                 </div>
                               </div>
-
-                              <div className="bg-white p-2.5 rounded-xl border border-slate-200 text-xs">
-                                <span className="font-bold text-slate-700 block text-[0.75rem] uppercase mb-0.5">Rationale:</span>
-                                <p className="text-slate-700">{r?.why || 'No rationale recorded yet.'}</p>
+                              <div className="bg-white p-3 rounded-xl border border-slate-200">
+                                <span className="font-semibold text-slate-900 block">Why this blend</span>
+                                <p className="text-slate-800">{whyVal || 'Not written yet.'}</p>
                               </div>
                             </div>
                           );
@@ -6067,13 +6093,13 @@
                     </div>
 
                     {/* Artifact */}
-                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border-2 border-slate-200">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
                       <div className="mb-4">
-                        <h3 className="text-lg font-black text-slate-900 flex items-center">
+                        <h3 className="text-lg font-bold text-slate-900 flex items-center">
                           <Sparkles className="w-5 h-5 mr-2 text-amber-500" />
-                          4. Final Reflection: Integration Artifact
+                          4. Create your Final Reflection
                         </h3>
-                        <p className="text-sm text-slate-800 font-medium mt-0.5">
+                        <p className="text-sm text-slate-800 mt-0.5">
                           Share it as a link (video, written reflection, or slides), or fill in the lesson plan template below.
                         </p>
                         <div className="mt-3">
@@ -6093,15 +6119,16 @@
                               type="button"
                               key={tab.id}
                               onClick={() => setCapstoneData({ ...capstoneData, submissionType: tab.id })}
-                              className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
+                              aria-pressed={isSelected}
+                              className={`p-3.5 rounded-2xl border text-left transition-all ${
                                 isSelected 
                                   ? 'border-emerald-600 bg-emerald-50/90 ring-1 ring-emerald-500' 
                                   : 'border-slate-200 bg-white hover:bg-slate-50'
                               }`}
                             >
                               <Icon className={`w-5 h-5 mb-1.5 ${isSelected ? 'text-emerald-700' : 'text-slate-600'}`} />
-                              <div className={`text-xs font-black ${isSelected ? 'text-emerald-950' : 'text-slate-800'}`}>{tab.label}</div>
-                              <div className="text-[0.75rem] text-slate-700">{tab.sub}</div>
+                              <div className={`text-sm font-bold ${isSelected ? 'text-emerald-950' : 'text-slate-800'}`}>{tab.label}</div>
+                              <div className="text-sm text-slate-700">{tab.sub}</div>
                             </button>
                           );
                         })}
@@ -6109,8 +6136,8 @@
 
                       {capstoneData.submissionType !== 'lessonPlan' && (
                         <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200">
-                          <label htmlFor="artifact-url" className="block text-xs font-bold text-slate-900">Link to your artifact (video, document, slides, or Canva design)</label>
-                          <p className="text-sm text-slate-800 font-medium">
+                          <label htmlFor="artifact-url" className="block text-sm font-bold text-slate-900">Link to your artifact (video, document, slides, or Canva design)</label>
+                          <p className="text-sm text-slate-800">
                             Have a PDF or Word file? Upload it to Google Drive or OneDrive, set sharing to <strong>Anyone with the link can view</strong>, and paste the link here.
                           </p>
                           <input
@@ -6128,23 +6155,23 @@
                         <div className="space-y-4 bg-slate-50 p-5 rounded-2xl border border-slate-200">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                              <label htmlFor="lesson-title" className="block text-xs font-bold text-slate-700 mb-1">Lesson Title</label>
+                              <label htmlFor="lesson-title" className="block text-sm font-bold text-slate-700 mb-1">Lesson title</label>
                               <input
                             id="lesson-title"
                                 type="text"
                                 value={capstoneData.lessonTitle}
                                 onChange={(e) => setCapstoneData({ ...capstoneData, lessonTitle: e.target.value })}
                                 placeholder="e.g., Photosynthesis & Classroom Hydroponics"
-                                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs bg-white"
+                                className="w-full p-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                               />
                             </div>
                             <div>
-                              <label htmlFor="lesson-grade" className="block text-xs font-bold text-slate-700 mb-1">Target Grade Band</label>
+                              <label htmlFor="lesson-grade" className="block text-sm font-bold text-slate-700 mb-1">Grade level</label>
                               <select
                             id="lesson-grade"
                                 value={capstoneData.lessonGrade}
                                 onChange={(e) => setCapstoneData({ ...capstoneData, lessonGrade: e.target.value })}
-                                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs bg-white"
+                                className="w-full p-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                               >
                                 <option>Elementary (K-5)</option>
                                 <option>Middle School (6-8)</option>
@@ -6156,38 +6183,38 @@
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                              <label htmlFor="lesson-this" className="block text-xs font-bold text-emerald-800 mb-1">High-Tech Element ("THIS")</label>
+                              <label htmlFor="lesson-this" className="block text-sm font-bold text-emerald-800 mb-1">High-tech element (THIS)</label>
                               <input
                             id="lesson-this"
                                 type="text"
                                 value={capstoneData.lessonHighTech}
                                 onChange={(e) => setCapstoneData({ ...capstoneData, lessonHighTech: e.target.value })}
                                 placeholder="e.g., Desmos Classroom or PhET Simulation"
-                                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs bg-white"
+                                className="w-full p-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                               />
                             </div>
                             <div>
-                              <label htmlFor="lesson-that" className="block text-xs font-bold text-red-800 mb-1">Low-Tech Element ("THAT")</label>
+                              <label htmlFor="lesson-that" className="block text-sm font-bold text-red-800 mb-1">Low-tech element (THAT)</label>
                               <input
                             id="lesson-that"
                                 type="text"
                                 value={capstoneData.lessonLowTech}
                                 onChange={(e) => setCapstoneData({ ...capstoneData, lessonLowTech: e.target.value })}
                                 placeholder="e.g., Mystery Box or Butcher Paper Placemat"
-                                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs bg-white"
+                                className="w-full p-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                               />
                             </div>
                           </div>
 
                           <div>
-                            <label htmlFor="lesson-blend" className="block text-xs font-bold text-slate-700 mb-1">The Intentional Blend</label>
+                            <label htmlFor="lesson-blend" className="block text-sm font-bold text-slate-700 mb-1">The intentional blend</label>
                             <textarea
                             id="lesson-blend"
                               rows={3}
                               value={capstoneData.lessonIntegrationPlan}
                               onChange={(e) => setCapstoneData({ ...capstoneData, lessonIntegrationPlan: e.target.value })}
                               placeholder="Explain how both tools work together to deepen student mastery..."
-                              className="w-full p-2.5 rounded-xl border border-slate-300 text-xs bg-white"
+                              className="w-full p-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                             ></textarea>
                           </div>
                         </div>
@@ -6196,7 +6223,7 @@
 
                     {/* Final Reflection time log */}
                     <div>
-                      <h3 className="text-lg font-black text-slate-900 mb-3 px-1">5. Final Reflection Time Log</h3>
+                      <h3 className="text-lg font-bold text-slate-900 mb-3 px-1">5. Log your Final Reflection time</h3>
                       <TimeLogCard
                         item={SCECH_ITEMS[4]}
                         entries={timeLogs.final}
@@ -6207,9 +6234,9 @@
                     </div>
 
                     {/* Certification */}
-                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border-2 border-slate-200 space-y-3">
-                      <h3 className="text-lg font-black text-slate-900">6. Certify Your Time Log</h3>
-                      <label className="flex items-start gap-3 text-sm text-slate-900 font-medium cursor-pointer">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200 space-y-3">
+                      <h3 className="text-lg font-bold text-slate-900">6. Certify your time log</h3>
+                      <label className="flex items-start gap-3 text-sm text-slate-900 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={certAgreed}
@@ -6219,23 +6246,23 @@
                         <span>By adding my name below and submitting this form electronically through the course site, I certify that all the information documented on this form is accurate.</span>
                       </label>
                       <div>
-                        <label htmlFor="cert-name" className="block text-xs font-black text-slate-900 mb-1">Type your full name to sign</label>
+                        <label htmlFor="cert-name" className="block text-sm font-bold text-slate-900 mb-1">Type your full name to sign</label>
                         <input
                           id="cert-name"
                           type="text"
                           value={certName}
                           onChange={(e) => setCertName(e.target.value)}
                           placeholder={participantInfo.name || 'Your full name'}
-                          className="w-full max-w-sm p-3 rounded-xl border-2 border-slate-300 text-sm focus:border-emerald-600 focus:outline-none"
+                          className="w-full max-w-sm p-3 rounded-xl border border-slate-300 text-sm focus:border-emerald-600 focus:outline-none"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-6 bg-emerald-950 text-white rounded-3xl shadow-xl flex-wrap gap-4 border-2 border-amber-400">
+                    <div className="flex items-center justify-between p-6 bg-emerald-950 text-white rounded-3xl shadow-md flex-wrap gap-4 border border-amber-400">
                       <div>
-                        <h4 className="font-black text-sm md:text-base text-amber-300 flex items-center space-x-1.5">
+                        <h4 className="font-bold text-sm md:text-base text-amber-300 flex items-center space-x-1.5">
                           <Sparkles className="w-4 h-4" />
-                          <span>Ready to Complete Your SCECHs?</span>
+                          <span>Ready to submit?</span>
                         </h4>
                         <p className="text-sm text-emerald-200">
                           {courseClosed()
@@ -6250,7 +6277,7 @@
                       <button
                         type="submit"
                         disabled={isSubmitting || courseClosed()}
-                        className="disabled:opacity-60 px-6 py-3.5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 text-white rounded-2xl font-black text-sm transition-all shadow-xl flex items-center space-x-2 ring-2 ring-amber-300"
+                        className="disabled:opacity-60 px-6 py-3.5 bg-red-700 hover:bg-red-800 text-white rounded-2xl font-bold text-base transition-colors shadow-md flex items-center space-x-2"
                       >
                         {isSubmitting ? (
                           <>
@@ -6260,7 +6287,7 @@
                         ) : (
                           <>
                             <Award className="w-4 h-4 text-amber-300" />
-                            <span>{courseClosed() ? 'Course closed' : `${mySubmission ? 'Resubmit' : 'Submit'} for ${scechTotal} SCECH${scechTotal === 1 ? '' : 's'}`}</span>
+                            <span>{courseClosed() ? 'Course closed' : (scechTotal > 0 ? `${mySubmission ? 'Resubmit' : 'Submit'} for ${scechTotal} SCECH${scechTotal === 1 ? '' : 's'}` : `${mySubmission ? 'Resubmit' : 'Submit'} portfolio`)}</span>
                           </>
                         )}
                       </button>
@@ -6269,9 +6296,9 @@
 
                   {confirmOpen && (
                     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-                      <div className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl space-y-4">
-                        <h3 id="confirm-title" className="text-xl font-black text-slate-900">A few things aren't finished yet</h3>
-                        <p className="text-sm text-slate-900 font-medium">
+                      <div className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-md space-y-4">
+                        <h3 id="confirm-title" className="text-xl font-bold text-slate-900">A few things aren't finished yet</h3>
+                        <p className="text-sm text-slate-900">
                           You can submit now for <strong>{scechTotal} SCECH{scechTotal === 1 ? '' : 's'}</strong> and come back to add more through {fmtDate(COURSE_CONFIG.endDate)}. Here's what's still open:
                         </p>
                         <ul className="space-y-2">
@@ -6289,14 +6316,14 @@
                           <button
                             type="button"
                             onClick={() => setConfirmOpen(false)}
-                            className="px-4 py-2.5 rounded-xl bg-white border-2 border-emerald-800 text-emerald-900 hover:bg-emerald-50 text-sm font-black"
+                            className="px-4 py-2.5 rounded-xl bg-white border border-emerald-800 text-emerald-900 hover:bg-emerald-50 text-sm font-bold"
                           >
                             Go back and finish
                           </button>
                           <button
                             type="button"
                             onClick={doSubmit}
-                            className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-black"
+                            className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold"
                           >
                             Submit Anyway ({scechTotal} SCECH{scechTotal === 1 ? '' : 's'})
                           </button>
