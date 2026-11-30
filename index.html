@@ -1171,8 +1171,8 @@
     const modulesData = [
       {
         id: 1,
-        title: "Engagement & Reading: Audio Scaffolds vs. Reciprocal Reading",
-        navTitle: "1. Engagement & Learning",
+        title: "Engagement with Reading: Audio Scaffolds vs. Reciprocal Reading",
+        navTitle: "1. Engagement with Reading",
         icon: Lightbulb,
         tagline: "Pixels or Paper? Two Brilliant Ways to Conquer Complex Texts",
         annasCorner: "A pencil is technology, too! We're not crowning a winner here—we're exploring how both digital audio dual-coding and tactile paper margin notes help our students wrestle with complex texts.",
@@ -4904,7 +4904,7 @@
                       onClick={() => handleSelectModule('1')}
                       className="px-7 py-3.5 bg-red-700 hover:bg-red-800 text-white rounded-2xl text-base font-bold shadow-md flex items-center gap-2"
                     >
-                      <span>Start Module 1: Engagement & Learning</span>
+                      <span>Start Module 1: Engagement with Reading</span>
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -5002,7 +5002,8 @@
                     {stepTitles.map((step, idx) => {
                       const StepIcon = step.icon;
                       const isCurrent = moduleStep === idx;
-                      const isPast = moduleStep > idx;
+                      // Checkmarks mean "done": show them only after this module's reflection is complete
+                      const isDone = isReflectionComplete(currentModule.id);
 
                       return (
                         <button
@@ -5012,13 +5013,13 @@
                           className={`flex-1 min-w-[130px] p-2.5 rounded-xl text-left transition-all flex items-center space-x-2.5 ${
                             isCurrent
                               ? `${activeTheme.showdownBg} text-white shadow-sm font-bold`
-                              : isPast
+                              : isDone
                               ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
                               : 'hover:bg-slate-50 text-slate-600'
                           }`}
                         >
-                          <div className={`p-1.5 rounded-lg shrink-0 ${isCurrent ? 'bg-white/20 text-white' : isPast ? 'bg-emerald-200 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
-                            {isPast ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <StepIcon className="w-3.5 h-3.5" />}
+                          <div className={`p-1.5 rounded-lg shrink-0 ${isCurrent ? 'bg-white/20 text-white' : isDone ? 'bg-emerald-200 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
+                            {isDone ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <StepIcon className="w-3.5 h-3.5" />}
                           </div>
                           <div className="truncate">
                             <div className="text-sm font-bold">{step.title}</div>
