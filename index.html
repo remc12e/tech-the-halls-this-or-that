@@ -382,16 +382,16 @@
 
     function CapstoneAbout({ compact }) {
       return (
-        <div className={`rounded-2xl border-2 border-amber-300 bg-amber-50 ${compact ? 'p-4' : 'p-5'}`}>
-          <h4 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+        <div className={`rounded-2xl border border-amber-300 bg-amber-50 ${compact ? 'p-4' : 'p-5'}`}>
+          <h4 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
             <span aria-hidden="true">🎁</span>
             <span>About the Final Reflection (Capstone)</span>
           </h4>
           <p className="text-sm text-slate-900 font-medium mt-1 leading-relaxed">{CAPSTONE_INFO.summary}</p>
-          <p className="text-sm font-black text-slate-900 mt-3 mb-1.5">Choose any format:</p>
+          <p className="text-sm font-semibold text-slate-900 mt-3 mb-1.5">Choose any format:</p>
           <ul className="flex flex-wrap gap-2">
             {CAPSTONE_INFO.formats.map(f => (
-              <li key={f} className="text-xs font-bold text-slate-900 bg-white border border-amber-300 rounded-full px-3 py-1">{f}</li>
+              <li key={f} className="text-sm text-slate-900 bg-white border border-amber-300 rounded-full px-3 py-1">{f}</li>
             ))}
           </ul>
           <p className="text-sm text-slate-900 font-medium mt-3 flex items-start gap-1.5">
@@ -418,7 +418,7 @@
       { key: 'm2', modId: 2, short: 'Module 2', label: 'Module 2 - Collaborative Tech & Group Work', activity: 'Module 2 reflection' },
       { key: 'm3', modId: 3, short: 'Module 3', label: 'Module 3 - Games: Online or on the Table?', activity: 'Module 3 reflection' },
       { key: 'm4', modId: 4, short: 'Module 4', label: 'Module 4 - Reflection on Classroom Tech', activity: 'Module 4 reflection' },
-      { key: 'final', modId: null, short: 'Final Reflection', label: 'Final Reflection (Capstone)', activity: 'integration artifact' }
+      { key: 'final', modId: null, short: 'Final Reflection', label: 'Final Reflection (Capstone)', activity: 'Final Reflection artifact' }
     ];
     const EMPTY_LOGS = { m1: [], m2: [], m3: [], m4: [], final: [] };
     const EMPTY_CAPSTONE = {
@@ -4409,9 +4409,9 @@
                           <Award className="w-4 h-4" />
                         </div>
                         <div>
-                          <div className="font-black text-xs">SCECH Capstone</div>
+                          <div className="font-black text-xs">Final Reflection</div>
                           <div className={`text-[0.75rem] font-semibold ${currentView === 'capstone' ? 'text-emerald-900' : 'text-emerald-200'}`}>
-                            {!isReleased('final') ? 'Unwraps soon' : (released && released.final === false ? 'Hidden from teachers' : 'Turn In Notes & Artifact')}
+                            {!isReleased('final') ? 'Unwraps soon' : (released && released.final === false ? 'Hidden from teachers' : 'Reflect & Submit Portfolio')}
                           </div>
                         </div>
                       </div>
@@ -4434,7 +4434,7 @@
                       <ExternalLink className="w-3.5 h-3.5 text-amber-300" aria-label="Opens in a new tab" />
                     </div>
                     <p className="text-sm text-white">
-                      Need physical supplies? Borrow free classroom tabletop games, hydroponics, and maker supplies from the REMC 12E Library of Things. Reserve at least 1 week before you need them.
+                      Need physical supplies? Borrow robots, tabletop games, 3D printing supplies, and more STEAM, maker, and math materials from the REMC 12E Library of Things. Reserve at least 1 week ahead.
                     </p>
                   </a>
 
@@ -4467,16 +4467,16 @@
                 <div className="max-w-4xl mx-auto space-y-6 pb-12">
 
                   {/* Hero */}
-                  <section className="bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 text-white rounded-3xl p-6 md:p-8 shadow-xl border-4 border-amber-400">
+                  <section className="bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 text-white rounded-3xl p-6 md:p-8 shadow-md border border-amber-400/60">
                     <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                       <EventLogo className="w-24 h-24 md:w-28 md:h-28" />
                       <div className="text-center sm:text-left">
-                        <span className="text-[0.8125rem] font-black uppercase tracking-widest text-amber-300">Start Here • REMC 12E Professional Learning</span>
-                        <h2 className="text-2xl md:text-3xl font-black mt-1">Welcome to Tech the Halls: This or That!</h2>
-                        <p className="text-emerald-50 text-sm md:text-base leading-relaxed mt-2 font-medium">
+                        <span className="text-sm font-semibold uppercase tracking-wider text-amber-300">Start Here • REMC 12E Professional Learning</span>
+                        <h2 className="text-2xl md:text-3xl font-bold mt-1">Welcome to Tech the Halls: This or That!</h2>
+                        <p className="text-emerald-50 text-sm md:text-base leading-relaxed mt-2">
                           Each week puts a high-tech tool (<strong className="text-amber-300">THIS</strong>) next to a hands-on, low-tech strategy (<strong className="text-amber-300">THAT</strong>). We're not crowning a winner. The goal is to choose the right tool for the job, and often to blend both.
                         </p>
-                        <p className="mt-3 inline-block bg-white/10 border border-amber-400/60 rounded-xl px-3 py-2 text-sm font-bold text-amber-200 italic">
+                        <p className="mt-3 text-base font-semibold text-amber-200">
                           “A pencil is technology, too!”
                         </p>
                       </div>
@@ -4490,8 +4490,8 @@
                         <div className="flex items-start gap-3">
                           <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0" />
                           <div>
-                            <h3 className="text-lg font-black text-slate-900">You're signed in</h3>
-                            <p className="text-sm text-slate-900 font-medium mt-0.5">
+                            <h3 className="text-xl font-bold text-slate-900">You're signed in</h3>
+                            <p className="text-sm text-slate-900 mt-0.5">
                               Signed in as <strong>{authUser.email}</strong>. Once your course account is ready, your work saves automatically. Check the save status at the top before leaving.
                             </p>
                           </div>
@@ -4500,29 +4500,29 @@
                         <div className="flex items-start gap-3">
                           <span className="text-2xl" aria-hidden="true">📧</span>
                           <div>
-                            <h3 className="text-lg font-black text-slate-900">Confirm your email to start saving</h3>
-                            <p className="text-sm text-slate-900 font-medium mt-0.5">
+                            <h3 className="text-xl font-bold text-slate-900">Confirm your email to start saving</h3>
+                            <p className="text-sm text-slate-900 mt-0.5">
                               We sent a confirmation link to <strong>{authUser.email}</strong>. Click it, then come back to this page. If you don't see it within a few minutes, check your spam or junk folder.
                             </p>
                             <div className="flex flex-wrap gap-2 mt-3">
                               <button
                                 type="button"
                                 onClick={() => refreshVerification(true)}
-                                className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-black"
+                                className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold"
                               >
                                 I've confirmed my email
                               </button>
                               <button
                                 type="button"
                                 onClick={resendVerification}
-                                className="px-4 py-2 rounded-xl bg-white border-2 border-emerald-800 text-emerald-900 hover:bg-emerald-50 text-xs font-black"
+                                className="px-4 py-2 rounded-xl bg-white border-2 border-emerald-800 text-emerald-900 hover:bg-emerald-50 text-sm font-bold"
                               >
                                 Resend the email
                               </button>
                               <button
                                 type="button"
                                 onClick={handleSignOut}
-                                className="px-4 py-2 rounded-xl text-xs font-black text-slate-800 underline"
+                                className="px-4 py-2 rounded-xl text-sm font-bold text-slate-800 underline"
                               >
                                 Use a different account
                               </button>
@@ -4534,8 +4534,8 @@
                         </div>
                       ) : (
                         <div>
-                          <h3 className="text-lg font-black text-slate-900">Sign in to save your progress</h3>
-                          <p className="text-sm text-slate-900 font-medium mt-0.5 mb-3">
+                          <h3 className="text-xl font-bold text-slate-900">Sign in to save your progress</h3>
+                          <p className="text-sm text-slate-900 mt-0.5 mb-3">
                             Sign in with your school Google account, with no password needed. Your work will save to your account and count toward your SCECHs.{' '}
                             <a
                               href="#privacy-note"
@@ -4554,7 +4554,7 @@
                             type="button"
                             onClick={signInWithGoogle}
                             disabled={signInState === 'sending'}
-                            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-black shadow-sm disabled:opacity-60"
+                            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold shadow-sm disabled:opacity-60"
                           >
                             <span>{signInState === 'sending' && !showEmailOption ? 'Signing in…' : 'Sign in with Google'}</span>
                             <ChevronRight className="w-4 h-4" />
@@ -4565,7 +4565,7 @@
                               type="button"
                               onClick={() => { setShowEmailOption(v => !v); resetAuthForm(); }}
                               aria-expanded={showEmailOption}
-                              className="text-xs font-black text-emerald-800 underline"
+                              className="text-sm font-bold text-emerald-800 underline"
                             >
                               No Google account? Use your email and a password
                             </button>
@@ -4584,7 +4584,7 @@
                                       type="button"
                                       onClick={() => { setAuthMode(m.id); resetAuthForm(); }}
                                       aria-pressed={authMode === m.id}
-                                      className={`px-3 py-1.5 rounded-lg text-xs font-black ${authMode === m.id ? 'bg-emerald-800 text-white' : 'text-slate-800 hover:bg-white'}`}
+                                      className={`px-3 py-1.5 rounded-lg text-sm font-bold ${authMode === m.id ? 'bg-emerald-800 text-white' : 'text-slate-800 hover:bg-white'}`}
                                     >
                                       {m.label}
                                     </button>
@@ -4593,7 +4593,7 @@
                               )}
 
                               <div>
-                                <label htmlFor="signin-email" className="block text-xs font-black text-slate-900 mb-1">School email</label>
+                                <label htmlFor="signin-email" className="block text-sm font-bold text-slate-900 mb-1">School email</label>
                                 <input
                                   id="signin-email"
                                   type="email"
@@ -4617,7 +4617,7 @@
                                       type="button"
                                       onClick={sendPasswordReset}
                                       disabled={signInState === 'sending'}
-                                      className="px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-black disabled:opacity-60"
+                                      className="px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold disabled:opacity-60"
                                     >
                                       {signInState === 'sending' ? 'Sending…' : 'Email me a reset link'}
                                     </button>
@@ -4625,7 +4625,7 @@
                                   <button
                                     type="button"
                                     onClick={() => { setAuthMode('signin'); resetAuthForm(); }}
-                                    className="block mt-2 text-xs font-black text-emerald-800 underline"
+                                    className="block mt-2 text-sm font-bold text-emerald-800 underline"
                                   >
                                     Back to sign in
                                   </button>
@@ -4633,7 +4633,7 @@
                               ) : (
                                 <>
                                   <div>
-                                    <label htmlFor="signin-password" className="block text-xs font-black text-slate-900 mb-1">
+                                    <label htmlFor="signin-password" className="block text-sm font-bold text-slate-900 mb-1">
                                       {authMode === 'create' ? 'Choose a password' : 'Password'}
                                     </label>
                                     <input
@@ -4646,7 +4646,7 @@
                                       className="w-full p-3 rounded-xl border-2 border-slate-300 text-sm focus:border-emerald-600 focus:outline-none"
                                     />
                                     {authMode === 'create' && (
-                                      <p className="text-sm text-slate-800 font-medium mt-1">At least 8 characters. We'll email you a link to confirm your address.</p>
+                                      <p className="text-sm text-slate-800 mt-1">At least 8 characters. We'll email you a link to confirm your address.</p>
                                     )}
                                   </div>
                                   <div className="flex flex-wrap items-center gap-3">
@@ -4654,7 +4654,7 @@
                                       type="button"
                                       onClick={submitEmailPassword}
                                       disabled={signInState === 'sending'}
-                                      className="px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-black disabled:opacity-60"
+                                      className="px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold disabled:opacity-60"
                                     >
                                       {signInState === 'sending' ? 'Working…' : authMode === 'create' ? 'Create my account' : 'Sign in'}
                                     </button>
@@ -4662,7 +4662,7 @@
                                       <button
                                         type="button"
                                         onClick={() => { setAuthMode('reset'); resetAuthForm(); }}
-                                        className="text-xs font-black text-emerald-800 underline"
+                                        className="text-sm font-bold text-emerald-800 underline"
                                       >
                                         Forgot password?
                                       </button>
@@ -4689,28 +4689,28 @@
 
 
                   {/* PRIVACY NOTE */}
-                  <section id="privacy-note" className="bg-white rounded-3xl p-6 md:p-7 border-2 border-slate-200 shadow-sm" aria-labelledby="privacy-title">
-                    <h3 id="privacy-title" className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <section id="privacy-note" className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200" aria-labelledby="privacy-title">
+                    <h3 id="privacy-title" className="text-xl font-bold text-slate-900 flex items-center gap-2">
                       <ShieldCheck className="w-5 h-5 text-emerald-700" />
                       <span>Your privacy: what we collect and why</span>
                     </h3>
-                    <p className="text-sm text-slate-900 font-medium mt-1">
+                    <p className="text-sm text-slate-900 mt-1">
                       This course collects only what it needs to award your SCECHs and to improve the course. It is never sold, never used for advertising, and never used to evaluate your job performance.
                     </p>
                     <details className="mt-3 group">
-                      <summary className="cursor-pointer text-sm font-black text-emerald-900 underline">Read the details</summary>
+                      <summary className="cursor-pointer text-sm font-bold text-emerald-900 underline">Read the details</summary>
                       <div className="mt-3 space-y-3 text-sm text-slate-900 leading-relaxed">
                         <div>
-                          <h4 className="font-black">What we collect</h4>
+                          <h4 className="font-bold">What we collect</h4>
                           <ul className="list-disc pl-5 space-y-1 mt-1">
                             <li><strong>Your account:</strong> your email address, and your name if you sign in with Google.</li>
                             <li><strong>SCECH information:</strong> your name, email, district, and Michigan PIC number.</li>
-                            <li><strong>Your course work:</strong> reflections, saved tools, plans, time logs, your capstone artifact, and your certification signature.</li>
+                            <li><strong>Your course work:</strong> reflections, saved tools, plans, time logs, your Final Reflection artifact, and your certification signature.</li>
                             <li><strong>How you use the course:</strong> which modules and steps you open, minutes active on each part of the site, which tool "gifts" you unwrap, and your Tug-of-War votes.</li>
                           </ul>
                         </div>
                         <div>
-                          <h4 className="font-black">How it's used and who sees it</h4>
+                          <h4 className="font-bold">How it's used and who sees it</h4>
                           <ul className="list-disc pl-5 space-y-1 mt-1">
                             <li><strong>Your facilitator</strong> (approved REMC 12E staff) can see your work and usage so they can support you, verify your SCECHs, and improve the course.</li>
                             <li><strong>The REMC 12E SCECH coordinator</strong> receives only your time log and SCECH roster information (name, email, district, PIC, dates, hours, SCECHs earned, and signature) for reporting to the Michigan Department of Education.</li>
@@ -4718,12 +4718,12 @@
                           </ul>
                         </div>
                         <div>
-                          <h4 className="font-black">Where it's stored and for how long</h4>
+                          <h4 className="font-bold">Where it's stored and for how long</h4>
                           <p className="mt-1">Your information is stored securely with Google Firebase in United States data centers. {PRIVACY_CONFIG.retention}</p>
                           <p className="mt-1">If you don't sign in, your work stays only in this browser on this device and isn't sent anywhere.</p>
                         </div>
                         <div>
-                          <h4 className="font-black">Questions or requests</h4>
+                          <h4 className="font-bold">Questions or requests</h4>
                           <p className="mt-1">
                             To ask a question or request a copy or removal of your information, contact {PRIVACY_CONFIG.contactName}
                             {PRIVACY_CONFIG.contactEmail ? <> at <a className="underline font-bold text-emerald-900" href={`mailto:${PRIVACY_CONFIG.contactEmail}`}>{PRIVACY_CONFIG.contactEmail}</a></> : ''}.
@@ -4734,12 +4734,12 @@
                   </section>
 
                   {/* Step 1: grade band */}
-                  <section className="bg-white rounded-3xl p-6 md:p-7 border-2 border-slate-200 shadow-sm">
+                  <section className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">1</span>
-                      <h3 className="text-lg font-black text-slate-900">Choose your grade band</h3>
+                      <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-900 text-sm font-bold flex items-center justify-center">1</span>
+                      <h3 className="text-xl font-bold text-slate-900">Choose your grade band</h3>
                     </div>
-                    <p className="text-sm text-slate-800 font-medium mb-4">Tools, prep times, and recipes change to fit your students. You can switch anytime from the bar at the top of each module.</p>
+                    <p className="text-sm text-slate-800 mb-4">Tools, prep times, and recipes change to fit your students. You can switch anytime from the bar at the top of each module.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {[
                         { id: 'k2', label: 'K–2 Primary', icon: Baby },
@@ -4759,7 +4759,7 @@
                             }`}
                           >
                             <BandIcon className="w-5 h-5 shrink-0" />
-                            <span className="text-sm font-black">{band.label}</span>
+                            <span className="text-sm font-bold">{band.label}</span>
                             {sel && <Check className="w-4 h-4 ml-auto stroke-[3]" />}
                           </button>
                         );
@@ -4768,35 +4768,35 @@
                   </section>
 
                   {/* Step 2: how a module works */}
-                  <section className="bg-white rounded-3xl p-6 md:p-7 border-2 border-slate-200 shadow-sm">
+                  <section className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">2</span>
-                      <h3 className="text-lg font-black text-slate-900">Work through each module in 3 steps</h3>
+                      <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-900 text-sm font-bold flex items-center justify-center">2</span>
+                      <h3 className="text-xl font-bold text-slate-900">Work through each module in 3 steps</h3>
                     </div>
-                    <p className="text-sm text-slate-800 font-medium mb-4">Use the step tabs at the top of each module, or the buttons at the bottom of each step.</p>
+                    <p className="text-sm text-slate-800 mb-4">Use the step tabs at the top of each module, or the buttons at the bottom of each step.</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div className="rounded-2xl border-2 border-red-200 bg-rose-50 p-4">
-                        <div className="flex items-center gap-2 text-red-900 font-black text-sm mb-1.5"><Gift className="w-4 h-4" /><span>Holiday Showdown</span></div>
-                        <p className="text-sm text-slate-900 leading-relaxed font-medium">Read the Big Question, vote in the Garland Tug-of-War, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
+                      <div className="rounded-2xl border border-red-200 bg-rose-50 p-4">
+                        <div className="flex items-center gap-2 text-red-900 font-bold text-sm mb-1.5"><Gift className="w-4 h-4" /><span>Holiday Showdown</span></div>
+                        <p className="text-sm text-slate-900 leading-relaxed">Read the Big Question, vote in the Garland Tug-of-War, and compare the trade-offs row by row. Then unwrap a gift or two to explore the tools.</p>
                       </div>
-                      <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
-                        <div className="flex items-center gap-2 text-amber-900 font-black text-sm mb-1.5"><BookOpen className="w-4 h-4" /><span>Research & Recipes</span></div>
-                        <p className="text-sm text-slate-900 leading-relaxed font-medium">See the research in 60 seconds, then follow a holiday recipe that blends pixels and paper into one ready-to-teach lesson.</p>
+                      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
+                        <div className="flex items-center gap-2 text-amber-900 font-bold text-sm mb-1.5"><BookOpen className="w-4 h-4" /><span>Research & Recipes</span></div>
+                        <p className="text-sm text-slate-900 leading-relaxed">See the research in 60 seconds, then follow a holiday recipe that blends pixels and paper into one ready-to-teach lesson.</p>
                       </div>
-                      <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4">
-                        <div className="flex items-center gap-2 text-emerald-900 font-black text-sm mb-1.5"><CheckCircle2 className="w-4 h-4" /><span>Your Reflection</span></div>
-                        <p className="text-sm text-slate-900 leading-relaxed font-medium">Your SCECH checkpoint. Pick one THIS and one THAT you'll try, write a few sentences about why the blend fits your students, and log your time.</p>
+                      <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4">
+                        <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm mb-1.5"><CheckCircle2 className="w-4 h-4" /><span>Your Reflection</span></div>
+                        <p className="text-sm text-slate-900 leading-relaxed">Your SCECH checkpoint. Pick one THIS and one THAT you'll try, write a few sentences about why the blend fits your students, and log your time.</p>
                       </div>
                     </div>
                   </section>
 
                   {/* Step 3: unwrapping gifts */}
-                  <section className="bg-white rounded-3xl p-6 md:p-7 border-2 border-slate-200 shadow-sm">
+                  <section className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">3</span>
-                      <h3 className="text-lg font-black text-slate-900">Unwrap a gift, then go experiment</h3>
+                      <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-900 text-sm font-bold flex items-center justify-center">3</span>
+                      <h3 className="text-xl font-bold text-slate-900">Unwrap a gift, then go experiment</h3>
                     </div>
-                    <p className="text-sm text-slate-800 font-medium mb-4">
+                    <p className="text-sm text-slate-800 mb-4">
                       Each side of the Showdown has two gifts. Gifts in the same spot meet the same need, so start with what your students need, then compare how pixels and paper each do the job. Here's what you'll find inside:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -4811,8 +4811,8 @@
                         <div key={item.title} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                           <span className="text-xl leading-none" aria-hidden="true">{item.icon}</span>
                           <div>
-                            <div className="text-xs font-black text-slate-900">{item.title}</div>
-                            <div className="text-sm text-slate-800 font-medium leading-snug">{item.text}</div>
+                            <div className="text-sm font-bold text-slate-900">{item.title}</div>
+                            <div className="text-sm text-slate-800 leading-snug">{item.text}</div>
                           </div>
                         </div>
                       ))}
@@ -4820,17 +4820,17 @@
                   </section>
 
                   {/* Step 4: 5E ornaments */}
-                  <section className="bg-white rounded-3xl p-6 md:p-7 border-2 border-slate-200 shadow-sm">
+                  <section className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200">
                     <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
                       <div className="flex items-center gap-2">
-                        <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">4</span>
-                        <h3 className="text-lg font-black text-slate-900">Notice the ornaments (optional)</h3>
+                        <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-900 text-sm font-bold flex items-center justify-center">4</span>
+                        <h3 className="text-xl font-bold text-slate-900">Notice the ornaments (optional)</h3>
                       </div>
                       <button
                         type="button"
                         onClick={toggle5E}
                         aria-pressed={show5E}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black border-2 flex items-center gap-1.5 ${
+                        className={`px-3 py-1.5 rounded-xl text-sm font-bold border-2 flex items-center gap-1.5 ${
                           show5E ? 'bg-emerald-950 border-emerald-950 text-amber-300' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
@@ -4838,7 +4838,7 @@
                         <span>5E Tags: {show5E ? 'On' : 'Off'}</span>
                       </button>
                     </div>
-                    <p className="text-sm text-slate-800 font-medium leading-relaxed mb-3">
+                    <p className="text-sm text-slate-800 leading-relaxed mb-3">
                       Gifts and recipe steps carry a small ornament showing where they fit in the 5E Instructional Model. Module 4 explores the model in depth. Not a 5E school? Turn the ornaments off here or at the top of any module.
                     </p>
                     {show5E && (
@@ -4849,12 +4849,12 @@
                   </section>
 
                   {/* Step 5: SCECH path */}
-                  <section className="bg-white rounded-3xl p-6 md:p-7 border-2 border-slate-200 shadow-sm">
+                  <section className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="w-7 h-7 rounded-full bg-red-600 text-white text-sm font-black flex items-center justify-center">5</span>
-                      <h3 className="text-lg font-black text-slate-900">Earn your SCECHs</h3>
+                      <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-900 text-sm font-bold flex items-center justify-center">5</span>
+                      <h3 className="text-xl font-bold text-slate-900">Earn your SCECHs</h3>
                     </div>
-                    <p className="text-sm text-slate-800 font-medium leading-relaxed mb-4">
+                    <p className="text-sm text-slate-800 leading-relaxed mb-4">
                       Earn up to 5 SCECHs: 1 for each module and 1 for the Final Reflection. For each one, finish the activity and log at least 1 hour in its time log. Work in any order, submit whenever you're ready, and resubmit to add more through Jan 8, 2027 (Michigan time). Your SCECH count appears in the top bar.
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
@@ -4863,13 +4863,13 @@
                           key={mod.id}
                           type="button"
                           onClick={() => handleSelectModule(String(mod.id))}
-                          className="flex items-center gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:border-emerald-600 p-3 text-left"
+                          className="flex items-center gap-3 rounded-xl border border-slate-300 bg-white hover:border-emerald-600 hover:bg-emerald-50 p-3 text-left"
                         >
                           <span className="text-2xl" aria-hidden="true">{isReleased(String(mod.id)) ? mod.theme.bakeryIcon : '🎁'}</span>
                           <div className="flex-1">
-                            <div className="text-xs font-black text-slate-900">Module {mod.navTitle}</div>
-                            <div className="text-sm text-slate-800 font-medium leading-snug">{mod.tagline}</div>
-                            {!isReleased(String(mod.id)) && <div className="text-[0.8125rem] font-black text-amber-800 mt-0.5">Unwraps soon</div>}
+                            <div className="text-sm font-bold text-slate-900">Module {String(mod.navTitle).replace(/^(\d+)\.\s*/, '$1 – ')}</div>
+                            <div className="text-sm text-slate-800 leading-snug">{mod.tagline}</div>
+                            {!isReleased(String(mod.id)) && <div className="text-sm font-semibold text-amber-800 mt-0.5">Unwraps soon</div>}
                           </div>
                           {isReflectionComplete(mod.id) && <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />}
                         </button>
@@ -4877,20 +4877,20 @@
                       <button
                         type="button"
                         onClick={() => setCurrentView('capstone')}
-                        className="sm:col-span-2 flex items-center gap-3 rounded-xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 p-3 text-left"
+                        className="sm:col-span-2 flex items-center gap-3 rounded-xl border border-amber-400 bg-amber-50 hover:bg-amber-100 p-3 text-left"
                       >
                         <Award className="w-6 h-6 text-amber-700 shrink-0" />
                         <div>
-                          <div className="text-xs font-black text-slate-900">SCECH Capstone</div>
-                          <div className="text-[0.8125rem] text-slate-800 font-medium">Turn in your notes and integration artifact.</div>
+                          <div className="text-sm font-bold text-slate-900">Final Reflection</div>
+                          <div className="text-sm text-slate-800">Create your reflection artifact and submit your SCECH portfolio.</div>
                         </div>
                       </button>
                     </div>
                     <div className="mb-4">
                       <CapstoneAbout />
                     </div>
-                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 font-semibold">
-                      <Save className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                    <div className="flex items-start gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-800">
+                      <Save className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
                       <span>{canSaveWork ? 'Your work saves to your account automatically. Wait for Saved at the top before leaving or switching devices. You can also print your notes as a personal copy.' : 'Until you sign in, your work is stored in this browser on this device only. Sign in above to save it to your account and use it on any device.'}</span>
                     </div>
                   </section>
@@ -4899,7 +4899,7 @@
                     <button
                       type="button"
                       onClick={() => handleSelectModule('1')}
-                      className="px-7 py-3.5 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 text-white rounded-2xl text-sm font-black shadow-lg flex items-center gap-2 ring-2 ring-amber-300"
+                      className="px-7 py-3.5 bg-red-700 hover:bg-red-800 text-white rounded-2xl text-base font-bold shadow-md flex items-center gap-2"
                     >
                       <span>Start Module 1: Engagement & Learning</span>
                       <ChevronRight className="w-4 h-4" />
@@ -5768,7 +5768,7 @@
                                 }}
                                 className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 text-emerald-950 rounded-xl text-xs font-black transition-all shadow flex items-center space-x-1.5"
                               >
-                                <span>Proceed to SCECH Capstone</span>
+                                <span>Go to the Final Reflection</span>
                                 <Award className="w-4 h-4" />
                               </button>
                             )}
@@ -5814,7 +5814,7 @@
                       </div>
                     </div>
                     <p className="text-emerald-100 text-sm md:text-base leading-relaxed max-w-2xl mt-2 font-light">
-                      To receive official state clock hours, complete your Michigan MOECS registration info, review your compiled notes from each module, and submit an integration artifact.
+                      To receive official state clock hours, complete your Michigan MOECS registration info, review your notes from each module, and submit your Final Reflection.
                     </p>
                   </section>
 
@@ -6281,7 +6281,7 @@
                             <li key={x.key} className="text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-xl p-3">
                               <strong>{x.short}:</strong>{' '}
                               {[
-                                !x.done && (x.modId ? 'reflection not finished' : 'integration artifact not added'),
+                                !x.done && (x.modId ? 'reflection not finished' : 'Final Reflection artifact not added'),
                                 x.hours < COURSE_CONFIG.hoursPerItem && `${fmtHours(x.hours)} of ${COURSE_CONFIG.hoursPerItem} hour logged`
                               ].filter(Boolean).join(' • ')}
                             </li>
@@ -6545,7 +6545,7 @@
                           </div>
 
                           <div className="space-y-2">
-                            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">Capstone Artifact</h4>
+                            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">Final Reflection Artifact</h4>
                             {cap.submissionType === 'lessonPlan' ? (
                               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs text-slate-900 space-y-1.5">
                                 <div><strong>Lesson:</strong> {cap.lessonTitle || '—'} ({cap.lessonGrade})</div>
